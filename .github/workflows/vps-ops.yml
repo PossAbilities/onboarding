@@ -4,8 +4,8 @@ name: VPS ops (encrypted output)
 # backups). Runs only on pushes to ops/** branches by people with write access;
 # forks never get secrets. The script named in scripts/ops/RUN is copied to the
 # VPS and run there. Its output is NEVER printed to this (public) log: it is
-# encrypted to scripts/ops/ops-recipient.crt and uploaded as an artifact that
-# only the holder of the matching private key can read.
+# encrypted to scripts/ops/ops-recipient.crt and only the ciphertext is logged,
+# so only the holder of the matching private key can read it.
 
 on:
   push:
@@ -55,15 +55,11 @@ jobs:
           openssl cms -encrypt -binary -aes256 -in "$RUNNER_TEMP/out.txt" \
             -out "$RUNNER_TEMP/out.enc" -outform DER scripts/ops/ops-recipient.crt
           rm -f "$RUNNER_TEMP/out.txt"
-          echo "$code" > "$RUNNER_TEMP/code.txt"
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: ops-output
-          path: |
-            ${{ runner.temp }}/out.enc
-            ${{ runner.temp }}/code.txt
-          retention-days: 1
+          # Ciphertext only (CMS, AES-256, RSA-4096 recipient) — safe in a public log.
+          echo "-----BEGIN OPS OUTPUT-----"
+          gzip -9c "$RUNNER_TEMP/out.enc" | base64
+          echo "-----END OPS OUTPUT-----"
+          exit "$code"
 
       - name: Clean up key
         if: always()
