@@ -1,0 +1,70 @@
+name: VPS ops (encrypted output)
+
+# One-off server tasks for the onboarding site (database setup, migrations,
+# backups). Runs only on pushes to ops/** branches by people with write access;
+# forks never get secrets. The script named in scripts/ops/RUN is copied to the
+# VPS and run there. Its output is NEVER printed to this (public) log: it is
+# encrypted to scripts/ops/ops-recipient.crt and uploaded as an artifact that
+# only the holder of the matching private key can read.
+
+on:
+  push:
+    branches: ["ops/**"]
+    paths: ["scripts/ops/**", ".github/workflows/vps-ops.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vps-ops-onboarding
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configure SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s' "$VPS_SSH_KEY" | base64 -d > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Run the script on the VPS (output captured, not printed)
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          script="$(tr -cd 'a-zA-Z0-9._-' < scripts/ops/RUN)"
+          test -f "scripts/ops/$script" || { echo "no such script"; exit 1; }
+          tar czf "$RUNNER_TEMP/ops.tgz" -C scripts ops
+          scp -q -i ~/.ssh/deploy_key "$RUNNER_TEMP/ops.tgz" "$VPS_USER@$VPS_HOST:/root/onboarding-ops.tgz"
+          set +e
+          ssh -i ~/.ssh/deploy_key "$VPS_USER@$VPS_HOST" \
+            "rm -rf /root/onboarding-ops && mkdir -p /root/onboarding-ops && tar xzf /root/onboarding-ops.tgz -C /root/onboarding-ops && cd /root/onboarding-ops/ops && bash ./$script" \
+            > "$RUNNER_TEMP/out.txt" 2>&1
+          code=$?
+          set -e
+          echo "exit code: $code"
+          openssl cms -encrypt -binary -aes256 -in "$RUNNER_TEMP/out.txt" \
+            -out "$RUNNER_TEMP/out.enc" -outform DER scripts/ops/ops-recipient.crt
+          rm -f "$RUNNER_TEMP/out.txt"
+          echo "$code" > "$RUNNER_TEMP/code.txt"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ops-output
+          path: |
+            ${{ runner.temp }}/out.enc
+            ${{ runner.temp }}/code.txt
+          retention-days: 1
+
+      - name: Clean up key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
