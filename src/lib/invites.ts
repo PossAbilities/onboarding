@@ -142,3 +142,56 @@ export async function sendInviteEmail(input: {
     userId,
   };
 }
+
+/**
+ * Password reset: mint a one-time recovery token and email a link to our own
+ * /auth/confirm route through Resend. The link only gets someone as far as the
+ * two-step code screen; the password can't be changed without that code.
+ * Never reveals whether the address has an account.
+ */
+export async function sendPasswordResetEmail(email: string): Promise<void> {
+  try {
+    const { createSupabaseAdminClient } = await import("./supabase/admin");
+    const admin = createSupabaseAdminClient();
+    const { data, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
+    const hashed = data?.properties?.hashed_token;
+    if (error || !hashed) return; // unknown address: say nothing
+    const params = new URLSearchParams({
+      token_hash: hashed,
+      type: "recovery",
+      next: "/reset-password",
+    });
+    const url = `${siteUrl}/auth/confirm?${params.toString()}`;
+    const res = await sendEmail({
+      to: email,
+      subject: "Reset your PossAbilities Onboarding password",
+      html: resetHtml(url),
+    });
+    if (!res.ok) console.error("password reset email failed:", res.error);
+  } catch (e) {
+    console.error("password reset failed:", e instanceof Error ? e.message : e);
+  }
+}
+
+function resetHtml(url: string): string {
+  return `<!doctype html>
+<html>
+  <body style="margin:0;background:#f6f3f8;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1c1b1f;">
+    <div style="max-width:520px;margin:0 auto;padding:32px 20px;">
+      <div style="background:#48065a;border-radius:16px 16px 0 0;padding:24px 28px;">
+        <span style="font-size:22px;font-weight:800;color:#ffffff;">Poss<span style="color:#ec008c;">Abilities</span></span>
+      </div>
+      <div style="background:#ffffff;border-radius:0 0 16px 16px;padding:28px;">
+        <h1 style="margin:0 0 8px;font-size:22px;font-weight:800;color:#48065a;">Reset your password</h1>
+        <p style="margin:8px 0 20px;font-size:15px;line-height:1.5;color:#49454f;">Someone asked to reset the password for this email address. You'll need the code from your authenticator app as well.</p>
+        <a href="${url}" style="display:inline-block;background:#ec008c;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 28px;border-radius:12px;">Choose a new password →</a>
+        <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#79747e;">
+          If the button doesn't work, paste this link into your browser:<br />
+          <a href="${url}" style="color:#48065a;word-break:break-all;">${url}</a>
+        </p>
+        <p style="margin:16px 0 0;font-size:12px;color:#aaa;">This link is single-use and expires within an hour. If you didn't ask for this, you can ignore this email and your password won't change.</p>
+      </div>
+    </div>
+  </body>
+</html>`;
+}

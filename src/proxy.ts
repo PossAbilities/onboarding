@@ -18,7 +18,11 @@ const PUBLIC_PATHS = [
   "/api/inbound",
   "/reference", // referees complete references without an account
   "/opengraph-image", // social share preview, fetched by link-preview crawlers
+  "/forgot-password",
 ];
+
+// Signed in but not yet through two-factor: only these are reachable.
+const PRE_MFA_PATHS = ["/mfa", "/accept-invite", "/auth", "/api", "/reference"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -30,6 +34,7 @@ export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   let isAuthed = false;
+  let needsMfa = false;
 
   if (isConfigured) {
     const supabase = createServerClient(url, anon, {
@@ -52,6 +57,10 @@ export async function proxy(request: NextRequest) {
       data: { user },
     } = await supabase.auth.getUser();
     isAuthed = !!user;
+    if (user) {
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      needsMfa = aal?.currentLevel !== "aal2";
+    }
   } else {
     isAuthed = !!request.cookies.get("poss_demo_role")?.value;
   }
@@ -60,11 +69,23 @@ export async function proxy(request: NextRequest) {
     const loginUrl = new URL("/login", request.url);
     return NextResponse.redirect(loginUrl);
   }
+  if (isAuthed && needsMfa && !PRE_MFA_PATHS.some((p) => pathname.startsWith(p))) {
+    const mfaUrl = new URL("/mfa", request.url);
+    if (pathname === "/reset-password") mfaUrl.searchParams.set("next", "/reset-password");
+    return redirectKeepingCookies(mfaUrl, response);
+  }
   if (isAuthed && pathname === "/login") {
-    return NextResponse.redirect(new URL("/home", request.url));
+    return redirectKeepingCookies(new URL("/home", request.url), response);
   }
 
   return response;
+}
+
+/** Redirect without dropping any refreshed Supabase session cookies. */
+function redirectKeepingCookies(url: URL, from: NextResponse) {
+  const res = NextResponse.redirect(url);
+  from.cookies.getAll().forEach((c) => res.cookies.set(c));
+  return res;
 }
 
 export const config = {

@@ -59,15 +59,32 @@ export async function getCurrentProfile(): Promise<Profile | null> {
   return mapProfileRow(data);
 }
 
+/**
+ * Two-factor gate. Everyone must have passed an authenticator-app check
+ * (assurance level "aal2") before they can see or change anything. The level
+ * comes from the access token's signed claims, verified by getClaims(), so it
+ * can't be faked by editing a cookie. The database enforces the same rule
+ * (migration 0014), so this is the second of two locks, not the only one.
+ */
+export async function getAssuranceLevel(): Promise<"aal1" | "aal2" | null> {
+  if (!isSupabaseConfigured) return "aal2"; // demo mode has no real accounts
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getClaims();
+  if (error || !data?.claims) return null;
+  return data.claims.aal === "aal2" ? "aal2" : "aal1";
+}
+
 export async function requireProfile(): Promise<Profile> {
+  const aal = await getAssuranceLevel();
+  if (aal === null) redirect("/login");
+  if (aal !== "aal2") redirect("/mfa");
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login");
   return profile;
 }
 
 export async function requireAdmin(): Promise<Profile> {
-  const profile = await getCurrentProfile();
-  if (!profile) redirect("/login");
+  const profile = await requireProfile();
   if (!profile.isAdmin) redirect("/journey");
   return profile;
 }

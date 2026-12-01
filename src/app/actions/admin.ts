@@ -514,3 +514,38 @@ export async function bulkInviteAction(
     }.`,
   };
 }
+
+/**
+ * Remove someone's authenticator app (e.g. lost or replaced phone). Next time
+ * they sign in with their password they'll be asked to set one up again.
+ * Admins can't reset their own, so nobody can quietly drop their own 2FA.
+ */
+export async function resetTwoFactorAction(
+  userId: string,
+): Promise<{ ok: boolean; message: string }> {
+  const me = await requireAdmin();
+  if (typeof userId !== "string" || !/^[0-9a-f-]{36}$/i.test(userId)) {
+    return { ok: false, message: "Unknown user." };
+  }
+  if (userId === me.id) {
+    return { ok: false, message: "Ask another admin to reset your own two-step sign-in." };
+  }
+  const { isSupabaseConfigured } = await import("@/lib/config");
+  if (!isSupabaseConfigured) return { ok: true, message: "Demo mode: nothing to reset." };
+
+  const { createSupabaseAdminClient } = await import("@/lib/supabase/admin");
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin.auth.admin.mfa.listFactors({ userId });
+  if (error) return { ok: false, message: error.message };
+  for (const f of data?.factors ?? []) {
+    const { error: delErr } = await admin.auth.admin.mfa.deleteFactor({ id: f.id, userId });
+    if (delErr) return { ok: false, message: delErr.message };
+  }
+  console.info(`2FA reset for ${userId} by admin ${me.id}`);
+  return {
+    ok: true,
+    message: data?.factors?.length
+      ? "Two-step sign-in reset. They'll set it up again next time they sign in."
+      : "They hadn't set up two-step sign-in yet.",
+  };
+}
