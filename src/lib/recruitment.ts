@@ -989,28 +989,48 @@ export function formatSalary(rec: Pick<CandidateRecord, "salary" | "salaryType" 
 }
 
 /**
- * Remove anything that could run code from admin-written HTML (contract
- * templates). Keeps ordinary formatting: headings, paragraphs, lists, bold…
+ * Make admin-written HTML (contract templates) safe to show. Allowlist, not
+ * blocklist: the output is rebuilt from scratch with only plain formatting
+ * tags and no attributes, except a checked href on links. Anything else
+ * (scripts, event handlers, styles, embeds) is dropped; stray "<" and ">"
+ * become text.
  */
+const SAFE_TAGS = new Set([
+  "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li",
+  "strong", "b", "em", "i", "u", "s", "small", "sub", "sup", "blockquote",
+  "span", "div", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "a",
+]);
+const VOID_TAGS = new Set(["br", "hr"]);
+const escText = (t: string) => t.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function safeHref(attrs: string): string | null {
+  const m = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(attrs);
+  const raw = (m?.[1] ?? m?.[2] ?? m?.[3] ?? "").trim();
+  if (!raw || /[\u0000-\u001f\s]/.test(raw)) return null;
+  if (!/^(https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i.test(raw)) return null;
+  return raw.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 export function sanitizeHtml(html: string): string {
-  const BAD = "script|style|iframe|object|embed|form|input|button|textarea|select|link|meta|base|svg|math";
-  const pass = (h: string) =>
-    h
-      // whole elements with their contents…
-      .replace(new RegExp(`<\\s*(${BAD})\\b[^>]*>[\\s\\S]*?<\\s*\\/\\s*\\1\\s*>`, "gi"), "")
-      // …then any stray opening/closing/self-closing tags left over
-      .replace(new RegExp(`<\\s*\\/?\\s*(${BAD})\\b[^>]*>`, "gi"), "")
-      .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-      .replace(/(href|src|xlink:href)\s*=\s*("|')?\s*(javascript|vbscript|data):[^"'>\s]*("|')?/gi, '$1="#"');
-  // Repeat until nothing changes, so removing one piece can't reassemble another.
-  let out = html;
-  for (let i = 0; i < 20; i++) {
-    const next = pass(out);
-    if (next === out) return out;
-    out = next;
+  const tag = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^<>]*)>/g;
+  let out = "";
+  let last = 0;
+  for (let m = tag.exec(html); m; m = tag.exec(html)) {
+    out += escText(html.slice(last, m.index));
+    last = tag.lastIndex;
+    const [, closing, rawName, attrs = ""] = m;
+    const name = rawName?.toLowerCase();
+    if (!name || !SAFE_TAGS.has(name)) continue; // comments and unknown tags vanish
+    if (closing) {
+      if (!VOID_TAGS.has(name)) out += `</${name}>`;
+    } else if (name === "a") {
+      const href = safeHref(attrs);
+      out += href ? `<a href="${href}" rel="noopener noreferrer">` : "<a>";
+    } else {
+      out += `<${name}>`;
+    }
   }
-  // Still changing after 20 passes: treat as hostile and show it as plain text.
-  return out.replace(/[<>]/g, "");
+  return out + escText(html.slice(last));
 }
 
 /** The contract this person signs: their tailored one, or the generic template. */
