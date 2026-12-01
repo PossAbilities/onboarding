@@ -21,7 +21,15 @@ import {
 import {
   CHECKLIST_LABELS,
   DEFAULT_SETTINGS,
+  STEP_KEYS,
   missingMandatoryReferences,
+  referenceNeeds,
+  stepDef,
+  formatDate,
+  type CheckMark,
+  type SalaryType,
+  type StepKey,
+  type StepProgress,
   validateEmploymentHistory,
   type ChecklistKey,
   type DrivingDetails,
@@ -79,6 +87,12 @@ export async function signOfferAction(
     offerSignature: sig,
     welcomeWatchedAt: rec?.welcomeWatchedAt ?? sig.signedAt,
   });
+  const { postCandidateUpdate } = await import("@/lib/onboarding-updates");
+  await postCandidateUpdate(
+    profile.id,
+    { title: "You signed your contract", body: "Thank you. A copy is saved on your dashboard.", step: "contract" },
+    { email: false },
+  );
   await addNotification(profile.id, {
     title: "Offer accepted — welcome to the Poss family! 🎉",
     body: "Your onboarding tasks are ready. Let's get you started.",
@@ -148,6 +162,9 @@ export async function saveReferencesAction(
     }
   }
   const rec = await getCandidateRecord(profile.id);
+  if (submit && rec && (rec.workedInCare === null || rec.workedWithVulnerable === null)) {
+    return { ok: false, message: "Please answer the two questions at the top of the page first." };
+  }
   if (submit && !rec?.referencePermission) {
     return {
       ok: false,
@@ -161,7 +178,10 @@ export async function saveReferencesAction(
     return { ok: true, message: "Draft saved." };
   }
 
-  const missing = missingMandatoryReferences(saved);
+  const missing = missingMandatoryReferences(
+    saved,
+    rec ? referenceNeeds(rec) : undefined,
+  );
   if (missing.length) {
     refreshCandidate();
     return { ok: false, message: `Please add your ${missing.join(" and ")}.` };
@@ -404,38 +424,186 @@ export async function setCheckAction(
   return { ok: true, message: "Checklist updated." };
 }
 
-const NI_RE = /^[A-CEGHJ-PR-TW-Z]{2}\d{6}[A-D]$/i;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const cleanDate = (v: unknown) => (typeof v === "string" && DATE_RE.test(v) ? v : "");
 
+/** Admin: the candidate's details, pay, hours, which steps apply, and their contract. */
 export async function updateCandidateDetailsAction(
   userId: string,
   input: {
     address: string;
-    dateOfBirth: string;
-    niNumber: string;
     jobTitle: string;
-    salary: string;
+    salaryType: SalaryType;
+    salaryAmount: string;
     contractHours: string;
     startDate: string;
+    steps: StepKey[];
+    contractHtml: string | null;
   },
 ): Promise<Result> {
   await requireAdmin();
-  const ni = input.niNumber.replace(/\s+/g, "").toUpperCase();
-  if (ni && !NI_RE.test(ni))
-    return {
-      ok: false,
-      message: "That National Insurance number doesn't look right.",
-    };
+  const salaryType: SalaryType =
+    input.salaryType === "annual" || input.salaryType === "hourly" ? input.salaryType : "";
+  const amount = String(input.salaryAmount ?? "").replace(/[£,\s]/g, "");
+  if (amount && !/^\d{1,7}(\.\d{1,2})?$/.test(amount))
+    return { ok: false, message: "Enter the pay as a number, e.g. 24500 or 12.60." };
+  if (amount && !salaryType)
+    return { ok: false, message: "Choose whether the pay is annual or per hour." };
+  const steps = Array.isArray(input.steps)
+    ? STEP_KEYS.filter((k) => input.steps.includes(k))
+    : null;
+  const contract = typeof input.contractHtml === "string" ? input.contractHtml.slice(0, 100_000) : null;
   await updateCandidateRecord(userId, {
-    address: input.address.trim(),
-    dateOfBirth: input.dateOfBirth,
-    niNumber: ni,
-    jobTitle: input.jobTitle.trim(),
-    salary: input.salary.trim(),
-    contractHours: input.contractHours.trim(),
-    startDate: input.startDate,
+    address: String(input.address ?? "").trim().slice(0, 500),
+    jobTitle: String(input.jobTitle ?? "").trim().slice(0, 120),
+    salaryType,
+    salaryAmount: amount,
+    contractHours: String(input.contractHours ?? "").trim().slice(0, 120),
+    startDate: cleanDate(input.startDate),
+    steps,
+    contractHtml: contract?.trim() ? contract : null,
   });
   revalidatePath(`/admin/starters/${userId}`);
+  revalidatePath("/", "layout");
   return { ok: true, message: "Details saved." };
+}
+
+/** Which legacy HR-checklist line each step keeps in sync (older pages read these). */
+const STEP_CHECKS: Partial<Record<StepKey, ChecklistKey[]>> = {
+  dbs: ["dbs_complete"],
+  right_to_work: ["right_to_work"],
+  health: ["health_questionnaire", "health_clearance"],
+  employment_history: ["employment_history"],
+  driving: ["driving"],
+};
+
+/**
+ * Admin: record progress on one step (sent off, expected back, back/clear,
+ * a note for the candidate). Adds an update to their dashboard and, if asked,
+ * emails them a branded "there's an update" message.
+ */
+export async function updateStepAction(
+  userId: string,
+  step: StepKey,
+  input: StepProgress,
+  notify: boolean,
+): Promise<Result> {
+  const admin = await requireAdmin();
+  if (!STEP_KEYS.includes(step)) return { ok: false, message: "Unknown step." };
+  const outcome = input.outcome === "clear" || input.outcome === "not_clear" ? input.outcome : "";
+  const next: StepProgress = {
+    sentAt: cleanDate(input.sentAt),
+    expectedAt: cleanDate(input.expectedAt),
+    completedAt: cleanDate(input.completedAt),
+    outcome,
+    note: String(input.note ?? "").trim().slice(0, 1000),
+    updatedAt: new Date().toISOString(),
+    updatedBy: admin.fullName,
+  };
+  if (outcome && !next.completedAt) next.completedAt = new Date().toISOString().slice(0, 10);
+
+  const rec = await getCandidateRecord(userId);
+  const prev = rec?.stepProgress?.[step] ?? {};
+  const checks = { ...(rec?.checks ?? {}) };
+  const done = !!next.completedAt && outcome !== "not_clear";
+  for (const k of STEP_CHECKS[step] ?? []) {
+    if (done) checks[k] = { done: true, at: new Date(next.completedAt!).toISOString(), by: admin.fullName } satisfies CheckMark;
+    else delete checks[k]; // the step's own dates are now the source of truth
+  }
+  await updateCandidateRecord(userId, {
+    stepProgress: { ...(rec?.stepProgress ?? {}), [step]: next },
+    checks,
+  });
+
+  // Describe what changed, in the candidate's terms.
+  const title = stepDef(step).title;
+  const lines: string[] = [];
+  if (next.sentAt && next.sentAt !== prev.sentAt)
+    lines.push(step === "health" ? `Occupational Health sent you the questionnaire on ${formatDate(next.sentAt)}.` : `Sent off on ${formatDate(next.sentAt)}.`);
+  if (next.expectedAt && next.expectedAt !== prev.expectedAt)
+    lines.push(`We expect it back around ${formatDate(next.expectedAt)}.`);
+  if (next.completedAt && (next.completedAt !== prev.completedAt || outcome !== (prev.outcome ?? "")))
+    lines.push(outcome === "not_clear" ? "It's back. We'll be in touch to talk it through." : outcome === "clear" ? "It's back and clear. ✅" : "This step is complete. ✅");
+  if (next.note && next.note !== (prev.note ?? "")) lines.push(next.note);
+
+  let message = "Saved.";
+  if (lines.length) {
+    const { postCandidateUpdate } = await import("@/lib/onboarding-updates");
+    message = await postCandidateUpdate(userId, { title, body: lines.join(" "), step }, { email: notify });
+  }
+  revalidatePath(`/admin/starters/${userId}`);
+  revalidatePath("/admin/starters");
+  revalidatePath("/", "layout");
+  return { ok: true, message };
+}
+
+/** Admin: confirm the start date. The candidate gets the big celebration. */
+export async function confirmStartAction(
+  userId: string,
+  startDate: string,
+  notify: boolean,
+): Promise<Result> {
+  await requireAdmin();
+  const date = cleanDate(startDate);
+  if (!date) return { ok: false, message: "Choose the start date." };
+  await updateCandidateRecord(userId, { startDate: date, startConfirmedAt: new Date().toISOString() });
+  const { postCandidateUpdate } = await import("@/lib/onboarding-updates");
+  const message = await postCandidateUpdate(
+    userId,
+    { title: "You're all set to start! 🎉", body: `Your start date is ${formatDate(date)}. Welcome to the Poss family!`, step: "start" },
+    {
+      email: notify,
+      emailSubject: "Great news: your PossAbilities start date is confirmed 🎉",
+      emailHeadline: "You're all set to start! 🎉",
+      emailLead: "All your checks are complete and your start date is confirmed. Sign in to your dashboard to see the details.",
+    },
+  );
+  revalidatePath(`/admin/starters/${userId}`);
+  revalidatePath("/", "layout");
+  return { ok: true, message };
+}
+
+/** Admin: take back a confirmed start date. */
+export async function unconfirmStartAction(userId: string): Promise<Result> {
+  await requireAdmin();
+  await updateCandidateRecord(userId, { startConfirmedAt: null });
+  revalidatePath(`/admin/starters/${userId}`);
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Start date unconfirmed." };
+}
+
+/* Candidate: small self-service updates on the dashboard. */
+
+export async function confirmHealthDoneAction(): Promise<Result> {
+  const profile = await requireProfile();
+  const rec = await getCandidateRecord(profile.id);
+  if (!rec) return { ok: false, message: "No onboarding record." };
+  if (!rec.healthCompletedAt) {
+    await updateCandidateRecord(profile.id, { healthCompletedAt: new Date().toISOString() });
+    await addNotification(profile.id, {
+      title: "Thanks for completing your health questionnaire",
+      body: "Occupational Health will let us know once you're cleared.",
+      icon: "health_and_safety",
+      href: "/home",
+    }).catch(() => {});
+  }
+  refreshCandidate();
+  return { ok: true, message: "Thanks, noted." };
+}
+
+export async function answerReferenceQuestionsAction(input: {
+  workedInCare: boolean;
+  workedWithVulnerable: boolean;
+}): Promise<Result> {
+  const profile = await requireProfile();
+  if (typeof input.workedInCare !== "boolean" || typeof input.workedWithVulnerable !== "boolean")
+    return { ok: false, message: "Please answer both questions." };
+  await updateCandidateRecord(profile.id, {
+    workedInCare: input.workedInCare,
+    workedWithVulnerable: input.workedWithVulnerable,
+  });
+  refreshCandidate();
+  return { ok: true, message: "Thanks." };
 }
 
 /** Send (or resend as a reminder) one reference request. */

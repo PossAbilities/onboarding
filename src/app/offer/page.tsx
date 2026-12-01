@@ -5,7 +5,8 @@ import {
   getCandidateRecord,
   getRecruitmentSettings,
 } from "@/lib/recruitment-data";
-import { emptyRecord, renderOfferLetter } from "@/lib/recruitment";
+import { emptyRecord, renderContract } from "@/lib/recruitment";
+import { JOURNEY_ENABLED } from "@/lib/features";
 import { DEMO_CANDIDATE_RECORDS } from "@/lib/seed";
 import { isSupabaseConfigured } from "@/lib/config";
 import { GateShell } from "@/components/recruitment/GateShell";
@@ -13,7 +14,7 @@ import { OfferSigner } from "@/components/recruitment/OfferSigner";
 import { ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 
-export const metadata: Metadata = { title: "Your conditional offer" };
+export const metadata: Metadata = { title: "Your contract" };
 
 export default async function OfferPage() {
   const profile = await requireProfile();
@@ -23,7 +24,7 @@ export default async function OfferPage() {
   ]);
   const preview = profile.isAdmin && !record;
   if (!preview && !record) redirect("/home");
-  if (!preview && !record!.welcomeWatchedAt) redirect("/welcome");
+  if (JOURNEY_ENABLED && !preview && !record!.welcomeWatchedAt) redirect("/welcome");
 
   // Admins preview the letter with sample details.
   const rec =
@@ -31,11 +32,12 @@ export default async function OfferPage() {
     (isSupabaseConfigured
       ? {
           ...emptyRecord(profile.id),
-          salary: "£24,500 per annum",
+          salaryType: "annual" as const,
+          salaryAmount: "24500",
           contractHours: "37.5 hours per week",
         }
       : DEMO_CANDIDATE_RECORDS[0]);
-  const html = renderOfferLetter(settings.offerLetterHtml, {
+  const html = renderContract(settings.offerLetterHtml, {
     fullName: profile.fullName,
     department: profile.department,
     roleTag: profile.roleTag,
@@ -47,20 +49,20 @@ export default async function OfferPage() {
     <GateShell step={signed ? 3 : 2}>
       {preview && (
         <p className="mb-6 rounded-xl bg-primary-fixed/40 px-4 py-3 text-sm font-bold text-on-primary-fixed-variant">
-          Admin preview — shown with sample details. Edit the wording in Admin →
-          Recruitment Setup.
+          Admin preview, shown with sample details. Edit the generic contract in Admin →
+          Recruitment Setup, or give someone a tailored contract on their page.
         </p>
       )}
       <div className="text-center">
         <p className="text-xs font-bold uppercase tracking-widest text-secondary">
-          {signed ? "Signed & accepted" : "Congratulations!"}
+          {signed ? "Signed" : "Congratulations!"}
         </p>
         <h1 className="mt-2 text-3xl font-black text-on-surface md:text-4xl">
-          Your conditional offer letter
+          Your contract
         </h1>
         {!signed && (
           <p className="mx-auto mt-2 max-w-xl text-on-surface-variant">
-            Please read your offer carefully, then sign at the bottom to accept.
+            Please read your contract carefully, then sign at the bottom.
           </p>
         )}
       </div>
@@ -81,7 +83,7 @@ export default async function OfferPage() {
       {signed && (
         <div className="mt-6 text-center">
           <ButtonLink href="/home">
-            Go to my home page <Icon name="arrow_forward" size={18} />
+            Back to my onboarding <Icon name="arrow_forward" size={18} />
           </ButtonLink>
         </div>
       )}

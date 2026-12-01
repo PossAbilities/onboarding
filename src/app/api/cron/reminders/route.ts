@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { sendStalledReminders } from "@/lib/mailer";
 import { purgeExpiredCredentials } from "@/lib/data";
 import { sendReferenceReminders } from "@/lib/recruitment-data";
+import { JOURNEY_ENABLED } from "@/lib/features";
 
 // This endpoint is invoked by the daily Netlify scheduled function. It is
 // protected by CRON_SECRET — without a matching secret it refuses to run.
@@ -30,7 +31,11 @@ async function run(request: NextRequest) {
   if (!authorized(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const result = await sendStalledReminders();
+  // Journey "you've stalled" nudges only make sense while the journey is on.
+  // Referee chasing (below) always runs.
+  const result = JOURNEY_ENABLED
+    ? await sendStalledReminders()
+    : { sent: 0, skipped: "journey switched off" };
   // Daily housekeeping: purge expired credential-vault entries (30 days post-start).
   let purgedCredentials = 0;
   try {
