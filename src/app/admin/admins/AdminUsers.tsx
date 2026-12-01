@@ -9,6 +9,7 @@ import {
 } from "@/app/actions/admin";
 import { Avatar } from "@/components/ui/Avatar";
 import { Chip } from "@/components/ui/Chip";
+import { ResetTwoFactor } from "../ResetTwoFactor";
 import { Icon } from "@/components/ui/Icon";
 
 export interface AdminRow {
@@ -145,6 +146,7 @@ export function RevokeAdminButton({ admin }: { admin: AdminRow }) {
 
   return (
     <span className="inline-flex items-center gap-2">
+      <ResetTwoFactor userId={admin.id} name={admin.fullName} />
       {error && (
         <span className="text-xs font-bold text-on-error-container">{error}</span>
       )}

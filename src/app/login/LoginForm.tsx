@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { signInWithPassword, type AuthFormState } from "@/app/actions/auth";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -35,6 +36,9 @@ export function LoginForm() {
           className="field-focus rounded-lg border-2 border-outline-variant bg-surface-container-lowest px-4 py-3 text-on-surface"
         />
       </label>
+      <Link href="/forgot-password" className="-mt-2 self-end text-sm font-bold text-secondary hover:underline">
+        Forgotten your password?
+      </Link>
       {state?.error && (
         <p className="flex items-center gap-1.5 text-sm font-bold text-error">
           <Icon name="error" size={18} /> {state.error}
