@@ -7,6 +7,7 @@ import { Chip } from "@/components/ui/Chip";
 import { SignaturePad, type SignaturePadHandle } from "./SignaturePad";
 import { signDocumentAction } from "@/app/actions/journey";
 import type { DocumentSignature, SignDocument } from "@/lib/types";
+import { sanitizeHtml } from "@/lib/recruitment";
 
 export function DocumentSigner({
   doc,
@@ -94,7 +95,7 @@ export function DocumentSigner({
           ) : (
             <div
               className="prose-doc max-h-[420px] overflow-y-auto rounded-lg border border-outline-variant/50 bg-surface-container-low p-5 text-on-surface [&_p]:mb-3 [&_p]:leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: doc.body ?? "" }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(doc.body ?? "") }}
             />
           )}
 

@@ -9,6 +9,7 @@ import {
   OFFER_MERGE_TAGS,
   emptyRecord,
   renderOfferLetter,
+  sanitizeHtml,
   type RecruitmentSettings,
 } from "@/lib/recruitment";
 
@@ -179,7 +180,7 @@ export function RecruitmentSettingsEditor({
           <div
             className="letter rounded-lg border border-outline-variant/60 bg-surface-container-low p-5 text-on-surface"
             dangerouslySetInnerHTML={{
-              __html: renderOfferLetter(s.offerLetterHtml, SAMPLE),
+              __html: sanitizeHtml(renderOfferLetter(s.offerLetterHtml, SAMPLE)),
             }}
           />
         )}

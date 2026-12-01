@@ -5,7 +5,7 @@ import {
   getRecruitmentSettings,
   getReferences,
 } from "@/lib/recruitment-data";
-import { ONBOARDING_TASKS, emptyRecord, referenceNeeds } from "@/lib/recruitment";
+import { ONBOARDING_TASKS, emptyRecord, referenceNeeds, sanitizeHtml } from "@/lib/recruitment";
 import { ReferenceQuestions } from "@/components/recruitment/ReferenceQuestions";
 import { Chip } from "@/components/ui/Chip";
 import { TaskHeader } from "@/components/recruitment/TaskHeader";
@@ -72,7 +72,7 @@ export default async function ReferencesPage() {
         </p>
         <div
           className="letter mt-4 rounded-lg border border-outline-variant/50 bg-surface-container-low p-5 text-on-surface"
-          dangerouslySetInnerHTML={{ __html: settings.referencePermissionHtml }}
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(settings.referencePermissionHtml) }}
         />
         <div className="mt-4">
           <PermissionSigner
