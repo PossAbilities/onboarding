@@ -82,10 +82,14 @@ export function ReferencesForm({
   references,
   permissionSigned,
   submitted,
+  needs = { employer: true, personal: true, care: false },
+  answered = true,
 }: {
   references: CandidateReference[];
   permissionSigned: boolean;
   submitted: boolean;
+  needs?: { employer: boolean; personal: boolean; care: boolean };
+  answered?: boolean;
 }) {
   const router = useRouter();
   const sent = references.filter((r) => r.status !== "draft");
@@ -117,9 +121,9 @@ export function ReferencesForm({
 
   const payload = () =>
     [
-      hasSent("employer") ? null : employer,
-      hasSent("personal") ? null : personal,
-      ...care,
+      hasSent("employer") || !needs.employer ? null : employer,
+      hasSent("personal") || !needs.personal ? null : personal,
+      ...(needs.employer ? care : []),
     ].filter((d): d is Draft => !!d && hasContent(d));
 
   const save = (submit: boolean) =>
@@ -158,7 +162,7 @@ export function ReferencesForm({
         </section>
       )}
 
-      {!hasSent("employer") && (
+      {needs.employer && !hasSent("employer") && (
         <RefBox
           title="Most recent employer"
           required
@@ -168,9 +172,11 @@ export function ReferencesForm({
         />
       )}
 
+      {needs.employer && (
       <section>
         <h3 className="text-lg font-black text-on-surface">
           Health &amp; social care / education employers
+          {needs.care && <span className="ml-2 text-sm font-bold text-secondary">Required</span>}
         </h3>
         <p className="mt-1 text-sm text-on-surface-variant">
           If you have <strong>ever</strong> worked in health &amp; social care
@@ -190,8 +196,9 @@ export function ReferencesForm({
           ))}
         </div>
       </section>
+      )}
 
-      {!hasSent("personal") && (
+      {needs.personal && !hasSent("personal") && (
         <RefBox
           title="Personal reference"
           required
@@ -217,7 +224,7 @@ export function ReferencesForm({
         <button
           type="button"
           onClick={() => save(true)}
-          disabled={pending || !permissionSigned}
+          disabled={pending || !permissionSigned || !answered}
           className="btn-3d inline-flex items-center gap-2 rounded-xl bg-secondary px-6 py-3 text-sm font-bold text-on-secondary disabled:opacity-50"
         >
           <Icon name="send" size={18} />
@@ -236,10 +243,12 @@ export function ReferencesForm({
           <Icon name="save" size={18} /> Save draft
         </button>
       </div>
-      {!permissionSigned && (
+      {(!permissionSigned || !answered) && (
         <p className="text-sm font-bold text-on-surface-variant">
-          <Icon name="lock" size={16} className="align-middle" /> Sign the
-          permission form above to send your requests.
+          <Icon name="lock" size={16} className="align-middle" />{" "}
+          {!answered
+            ? "Answer the two questions at the top first."
+            : "Agree to us contacting your referees above to send your requests."}
         </p>
       )}
     </div>

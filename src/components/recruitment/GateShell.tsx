@@ -15,7 +15,7 @@ export function GateShell({
       <header className="flex items-center gap-4 border-b border-outline-variant/50 bg-surface-container-lowest px-4 py-3 md:px-8">
         <Logo size="text-xl" href={null} />
         <ol className="ml-auto hidden items-center gap-2 text-xs font-bold text-on-surface-variant sm:flex">
-          {["Welcome", "Offer letter", "Onboarding"].map((label, i) => (
+          {["Welcome", "Contract", "Onboarding"].map((label, i) => (
             <li key={label} className="flex items-center gap-2">
               <span
                 className={

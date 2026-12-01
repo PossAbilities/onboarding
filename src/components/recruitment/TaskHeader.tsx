@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
+import { JOURNEY_ENABLED } from "@/lib/features";
 
 export function TaskHeader({
   title,
@@ -13,10 +14,10 @@ export function TaskHeader({
   return (
     <div>
       <Link
-        href="/onboarding"
+        href={JOURNEY_ENABLED ? "/onboarding" : "/home"}
         className="inline-flex items-center gap-1 text-sm font-bold text-secondary"
       >
-        <Icon name="arrow_back" size={18} /> Back to onboarding
+        <Icon name="arrow_back" size={18} /> Back to my onboarding
       </Link>
       <div className="mt-4 flex items-start gap-4">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl gradient-purple-pink text-on-primary">

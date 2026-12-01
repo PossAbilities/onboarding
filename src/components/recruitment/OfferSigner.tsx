@@ -6,7 +6,7 @@ import { SignBox } from "./SignBox";
 import { signOfferAction } from "@/app/actions/recruitment";
 import type { Signature } from "@/lib/recruitment";
 
-/** Confetti over the offer letter, then sign → home page. */
+/** Confetti over the contract, then sign → dashboard. */
 export function OfferSigner({
   defaultName,
   signature,
@@ -24,8 +24,8 @@ export function OfferSigner({
         defaultName={defaultName}
         signature={signature}
         preview={preview}
-        buttonLabel="Sign & accept my offer"
-        agreeText="I accept this conditional offer of employment, and confirm the drawn signature and typed name above are my legally binding electronic signature."
+        buttonLabel="Sign my contract"
+        agreeText="I accept the terms of this contract, and confirm the drawn signature and typed name above are my legally binding electronic signature."
         onSign={async (name, data) => {
           const res = await signOfferAction(name, data);
           if (res.ok) router.push("/home");

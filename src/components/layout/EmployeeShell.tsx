@@ -10,7 +10,8 @@ import { NotificationBell } from "./NotificationBell";
 import { OnboardingBanner } from "@/components/recruitment/OnboardingBanner";
 import { getJourneyState, getMyNotifications } from "@/lib/data";
 import { getCandidateRecord, getReferences } from "@/lib/recruitment-data";
-import { computeChecklist } from "@/lib/recruitment";
+import { computeChecklist, computeSteps } from "@/lib/recruitment";
+import { JOURNEY_ENABLED } from "@/lib/features";
 import { statusFor } from "@/lib/journey";
 import type { Profile } from "@/lib/types";
 
@@ -51,7 +52,11 @@ export async function EmployeeShell({
     getCandidateRecord(profile.id),
     getReferences(profile.id),
   ]);
-  const checklist = record ? computeChecklist(record, references) : null;
+  const checklist = record
+    ? JOURNEY_ENABLED
+      ? computeChecklist(record, references)
+      : computeSteps(record, references)
+    : null;
   const nextModule =
     journey.modules.find(
       (m) => statusFor(m.id, journey.progress) === "in_progress",
@@ -60,12 +65,13 @@ export async function EmployeeShell({
       (m) => statusFor(m.id, journey.progress) === "available",
     );
 
-  const nav = profile.isAdmin
-    ? [
-        ...NAV,
-        { href: "/admin", label: "Admin Panel", icon: "admin_panel_settings" },
-      ]
-    : NAV;
+  const adminItem = { href: "/admin", label: "Admin Panel", icon: "admin_panel_settings" };
+  const nav = profile.isAdmin ? [...NAV, adminItem] : NAV;
+  // Stripped-back onboarding: just the dashboard (the gamified journey is switched off).
+  const basicNav: NavItem[] = [
+    { href: "/home", label: "My onboarding", icon: "dashboard" },
+    ...(profile.isAdmin ? [adminItem] : []),
+  ];
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -78,15 +84,19 @@ export async function EmployeeShell({
             {checklist ? "Onboarding Progress" : "Journey Progress"}
           </p>
           <p className="mt-1 text-2xl font-black text-primary-container">
-            {checklist ? checklist.percent : journey.percentComplete}%
+            {checklist ? checklist.percent : JOURNEY_ENABLED ? journey.percentComplete : 0}%
           </p>
           <ProgressBar
-            value={checklist ? checklist.percent : journey.percentComplete}
+            value={checklist ? checklist.percent : JOURNEY_ENABLED ? journey.percentComplete : 0}
             className="mt-2"
           />
         </div>
 
         <div className="-mr-2 flex min-h-0 flex-col gap-4 overflow-y-auto pr-2">
+          {!JOURNEY_ENABLED ? (
+            <SidebarNav items={basicNav} />
+          ) : (
+          <>
           <SidebarNav items={ONBOARDING_NAV} />
           <div>
             <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-widest text-outline">
@@ -94,9 +104,11 @@ export async function EmployeeShell({
             </p>
             <SidebarNav items={nav} />
           </div>
+          </>
+          )}
         </div>
 
-        {nextModule && (
+        {JOURNEY_ENABLED && nextModule && (
           <div className="mt-auto rounded-xl bg-primary-container p-4 text-on-primary">
             <p className="text-xs font-bold uppercase tracking-wide text-inverse-primary">
               Next Mission
@@ -122,7 +134,7 @@ export async function EmployeeShell({
             <Link href="/home" className="lg:hidden">
               <Logo size="text-lg" href={null} />
             </Link>
-            <nav className="ml-auto hidden items-center gap-1 md:flex">
+            <nav className={`ml-auto hidden items-center gap-1 ${JOURNEY_ENABLED ? "md:flex" : ""}`}>
               <Link
                 href="/home"
                 className="rounded-lg px-3 py-2 text-sm font-bold text-on-surface-variant hover:text-secondary"
@@ -149,9 +161,11 @@ export async function EmployeeShell({
               </Link>
             </nav>
             <div className="ml-auto flex items-center gap-3 md:ml-0">
-              <span className="hidden items-center gap-1 rounded-full bg-tertiary-fixed px-3 py-1.5 text-xs font-bold text-on-tertiary-fixed-variant sm:inline-flex">
-                <Icon name="bolt" size={16} fill /> {profile.journeyPoints} XP
-              </span>
+              {JOURNEY_ENABLED && (
+                <span className="hidden items-center gap-1 rounded-full bg-tertiary-fixed px-3 py-1.5 text-xs font-bold text-on-tertiary-fixed-variant sm:inline-flex">
+                  <Icon name="bolt" size={16} fill /> {profile.journeyPoints} XP
+                </span>
+              )}
               <NotificationBell items={notifications} />
               <UserMenu
                 name={profile.fullName}
@@ -162,7 +176,7 @@ export async function EmployeeShell({
             </div>
           </header>
 
-          {checklist && (
+          {JOURNEY_ENABLED && checklist && (
             <OnboardingBanner
               done={checklist.done}
               total={checklist.total}
@@ -181,7 +195,12 @@ export async function EmployeeShell({
 }
 
 function MobileTabBar({ isAdmin }: { isAdmin: boolean }) {
-  const tabs = [
+  const tabs = !JOURNEY_ENABLED
+    ? [
+        { href: "/home", label: "My onboarding", icon: "dashboard" },
+        ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: "admin_panel_settings" }] : []),
+      ]
+    : [
     { href: "/home", label: "Home", icon: "home" },
     { href: "/onboarding", label: "Onboarding", icon: "checklist" },
     { href: "/journey", label: "Journey", icon: "map" },

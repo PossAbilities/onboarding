@@ -103,7 +103,13 @@ export async function inviteStarterAction(
   const department = String(formData.get("department") ?? "").trim() || null;
   const managerId = String(formData.get("managerId") ?? "").trim() || null;
   const field = (k: string) => String(formData.get(k) ?? "").trim();
-  const niNumber = field("niNumber").replace(/\s+/g, "").toUpperCase();
+  const { STEP_KEYS } = await import("@/lib/recruitment");
+  const steps = STEP_KEYS.filter((k) => formData.getAll("steps").map(String).includes(k));
+  const salaryType = field("salaryType") === "annual" || field("salaryType") === "hourly"
+    ? (field("salaryType") as "annual" | "hourly")
+    : "";
+  const salaryAmount = field("salaryAmount").replace(/[£,\s]/g, "");
+  const startDate = /^\d{4}-\d{2}-\d{2}$/.test(field("startDate")) ? field("startDate") : "";
 
   if (!fullName || !email) {
     return { ok: false, message: "Name and email are required." };
@@ -111,8 +117,11 @@ export async function inviteStarterAction(
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return { ok: false, message: "Please enter a valid email address." };
   }
-  if (niNumber && !/^[A-CEGHJ-PR-TW-Z]{2}\d{6}[A-D]$/.test(niNumber)) {
-    return { ok: false, message: "That National Insurance number doesn't look right (e.g. QQ123456C)." };
+  if (salaryAmount && !/^\d{1,7}(\.\d{1,2})?$/.test(salaryAmount)) {
+    return { ok: false, message: "Enter the pay as a number, e.g. 24500 or 12.60." };
+  }
+  if (salaryAmount && !salaryType) {
+    return { ok: false, message: "Choose whether the pay is annual or per hour." };
   }
 
   const res = await inviteStarter(admin.id, {
@@ -122,13 +131,13 @@ export async function inviteStarterAction(
     department,
     managerId,
     candidate: {
-      address: field("address"),
-      dateOfBirth: field("dateOfBirth"),
-      niNumber,
+      address: field("address").slice(0, 500),
       jobTitle: roleTag,
-      salary: field("salary"),
-      contractHours: field("contractHours"),
-      startDate: field("startDate"),
+      salaryType,
+      salaryAmount,
+      contractHours: field("contractHours").slice(0, 120),
+      startDate,
+      steps,
     },
   });
   if (res.ok) {

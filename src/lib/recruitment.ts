@@ -82,9 +82,25 @@ export interface CandidateRecord {
   dateOfBirth: string; // "YYYY-MM-DD"
   niNumber: string;
   jobTitle: string;
-  salary: string;
+  salary: string; // legacy free text; new records use salaryType + salaryAmount
+  salaryType: SalaryType;
+  salaryAmount: string; // number as typed, e.g. "24500" or "12.60"
   contractHours: string;
-  startDate: string; // "YYYY-MM-DD"
+  startDate: string; // "YYYY-MM-DD" (expected start date)
+  /** A contract written just for this person (HTML). null = use the generic template. */
+  contractHtml: string | null;
+  /** Which onboarding steps apply to this person. null = the defaults. */
+  steps: StepKey[] | null;
+  /** Admin-recorded progress for each step (dates, outcome, note). */
+  stepProgress: Partial<Record<StepKey, StepProgress>>;
+  /** Candidate's answers on the references page. */
+  workedInCare: boolean | null; // ever worked in health & social care or education
+  workedWithVulnerable: boolean | null; // ever worked with vulnerable adults or people
+  healthCompletedAt: string | null; // candidate says they've done the questionnaire
+  /** Newest-first feed of updates shown on the dashboard. */
+  updates: CandidateUpdate[];
+  /** Set when an admin confirms the start date (triggers the celebration). */
+  startConfirmedAt: string | null;
   // Candidate progress.
   welcomeWatchedAt: string | null;
   offerSignature: Signature | null;
@@ -128,6 +144,37 @@ export interface CandidateReference {
   createdAt: string;
 }
 
+export type SalaryType = "annual" | "hourly" | "";
+
+/** The onboarding steps an admin can switch on for each candidate. */
+export type StepKey =
+  | "contract"
+  | "personal_reference"
+  | "employment_reference"
+  | "dbs"
+  | "right_to_work"
+  | "health"
+  | "employment_history"
+  | "driving";
+
+export interface StepProgress {
+  sentAt?: string; // "YYYY-MM-DD" — sent off / requested
+  expectedAt?: string; // "YYYY-MM-DD" — when we expect it back
+  completedAt?: string; // "YYYY-MM-DD" — back / complete
+  outcome?: "clear" | "not_clear" | "";
+  note?: string; // shown to the candidate
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+export interface CandidateUpdate {
+  id: string;
+  at: string;
+  title: string;
+  body: string;
+  step?: StepKey | "start";
+}
+
 export function emptyRecord(userId: string): CandidateRecord {
   return {
     userId,
@@ -136,8 +183,18 @@ export function emptyRecord(userId: string): CandidateRecord {
     niNumber: "",
     jobTitle: "",
     salary: "",
+    salaryType: "",
+    salaryAmount: "",
     contractHours: "",
     startDate: "",
+    contractHtml: null,
+    steps: null,
+    stepProgress: {},
+    workedInCare: null,
+    workedWithVulnerable: null,
+    healthCompletedAt: null,
+    updates: [],
+    startConfirmedAt: null,
     welcomeWatchedAt: null,
     offerSignature: null,
     referencePermission: null,
@@ -180,9 +237,9 @@ export const OFFER_MERGE_TAGS = [
   { tag: "{{full_name}}", label: "Full name" },
   { tag: "{{first_name}}", label: "First name" },
   { tag: "{{address}}", label: "Address" },
-  { tag: "{{job_title}}", label: "Job title" },
+  { tag: "{{job_title}}", label: "Job role" },
   { tag: "{{department}}", label: "Department" },
-  { tag: "{{salary}}", label: "Salary" },
+  { tag: "{{salary}}", label: "Pay (e.g. £24,500 per year / £12.60 per hour)" },
   { tag: "{{contract_hours}}", label: "Contracted hours" },
   { tag: "{{start_date}}", label: "Start date" },
   { tag: "{{today}}", label: "Today's date" },
@@ -196,24 +253,17 @@ export const DEFAULT_SETTINGS: RecruitmentSettings = {
   welcomeVideoLabel: "A welcome from Rachel",
   offerLetterHtml: `<p>{{today}}</p>
 <p>{{full_name}}<br/>{{address}}</p>
+<h3>Contract of employment</h3>
 <p>Dear {{first_name}},</p>
-<h3>Conditional offer of employment</h3>
-<p>We are delighted to offer you the position of <strong>{{job_title}}</strong> with PossAbilities CIC, in the <strong>{{department}}</strong> team.</p>
+<p>We are delighted to offer you the position of <strong>{{job_title}}</strong> with PossAbilities CIC.</p>
 <ul>
-<li><strong>Salary:</strong> {{salary}}</li>
+<li><strong>Job role:</strong> {{job_title}}</li>
+<li><strong>Pay:</strong> {{salary}}</li>
 <li><strong>Contractual hours:</strong> {{contract_hours}}</li>
-<li><strong>Anticipated start date:</strong> {{start_date}}</li>
+<li><strong>Expected start date:</strong> {{start_date}}</li>
 </ul>
-<p>This offer is conditional on the following being completed to our satisfaction:</p>
-<ul>
-<li>Satisfactory references covering your employment history</li>
-<li>An Enhanced DBS check</li>
-<li>Proof of your right to work in the UK</li>
-<li>Occupational health clearance</li>
-<li>A full employment history with any gaps explained</li>
-</ul>
-<p>Your onboarding tasks on this site will guide you through each of these. Once everything has been received your offer will be confirmed and your contract issued.</p>
-<p>Please sign below to accept this conditional offer.</p>
+<p>Your employment is subject to the following being completed to our satisfaction: satisfactory references, an Enhanced DBS check, proof of your right to work in the UK, and Occupational Health clearance. Your onboarding dashboard shows the progress of each one.</p>
+<p>Please read this contract carefully and sign below to accept.</p>
 <p>Welcome to the Poss family!</p>`,
   referencePermissionHtml: `<p>I give permission for PossAbilities CIC to contact the referees I provide, on my behalf, to request references covering my previous employment and my character.</p>
 <p>I understand that the information provided by my referees will be used to assess my suitability for employment, and will be handled in line with PossAbilities' data protection policy.</p>`,
@@ -393,11 +443,18 @@ export function isReferenceFilled(
 
 export function missingMandatoryReferences(
   refs: CandidateReference[],
+  need: { employer: boolean; personal: boolean; care: boolean } = {
+    employer: true,
+    personal: true,
+    care: false,
+  },
 ): string[] {
   const missing: string[] = [];
-  if (!refs.some((r) => r.kind === "employer" && isReferenceFilled(r)))
+  if (need.employer && !refs.some((r) => r.kind === "employer" && isReferenceFilled(r)))
     missing.push("most recent employer");
-  if (!refs.some((r) => r.kind === "personal" && isReferenceFilled(r)))
+  if (need.care && !refs.some((r) => r.kind === "care_education" && isReferenceFilled(r)))
+    missing.push("health & social care / education employer");
+  if (need.personal && !refs.some((r) => r.kind === "personal" && isReferenceFilled(r)))
     missing.push("personal reference");
   return missing;
 }
@@ -637,7 +694,7 @@ export function renderOfferLetter(
     address: data.record.address.replace(/\n/g, ", ") || "",
     job_title: data.record.jobTitle || data.roleTag,
     department: data.department ?? "PossAbilities",
-    salary: data.record.salary || tbc,
+    salary: formatSalary(data.record) || tbc,
     contract_hours: data.record.contractHours || tbc,
     start_date: formatDate(data.record.startDate) || tbc,
     today: formatDate(new Date().toISOString()),
@@ -652,3 +709,340 @@ export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = {
   care_education: "Health & social care / education employer",
   personal: "Personal reference",
 };
+
+/* ───────────────────── Onboarding dashboard (steps) ─────────────────────
+ * The stripped-back candidate experience: an admin picks which steps apply,
+ * records dates/outcomes, and the candidate sees a tracker with "what's next".
+ */
+
+export interface StepDef {
+  key: StepKey;
+  title: string;
+  icon: string;
+  /** What it is, in plain words. */
+  explained: string;
+  /** What happens after the candidate has done their part. */
+  expect: string;
+  defaultOn: boolean;
+}
+
+export const STEP_CATALOGUE: StepDef[] = [
+  {
+    key: "contract",
+    title: "Your contract",
+    icon: "contract",
+    explained: "Read your contract and sign it online. It sets out your role, pay and hours.",
+    expect: "Once you've signed, a copy stays here for you to look back at.",
+    defaultOn: true,
+  },
+  {
+    key: "personal_reference",
+    title: "Personal reference",
+    icon: "person_check",
+    explained: "Tell us about someone who knows you well (not a relative), and agree to us contacting them.",
+    expect: "We email your referee a short form and chase them for you. You'll see here when it's back.",
+    defaultOn: true,
+  },
+  {
+    key: "employment_reference",
+    title: "Employment references",
+    icon: "work",
+    explained: "Tell us about your most recent employer, and any health & social care or education employers, and agree to us contacting them.",
+    expect: "We email each referee and chase them for you. You'll see here as each one comes back.",
+    defaultOn: true,
+  },
+  {
+    key: "dbs",
+    title: "DBS check",
+    icon: "shield_person",
+    explained: "An Enhanced DBS check. You'll get an email from Ucheck to complete your application and you'll need 3 forms of ID.",
+    expect: "Once it's sent off, a DBS usually takes 2 to 4 weeks. We'll show you when it was sent, when we expect it back, and when it's clear.",
+    defaultOn: true,
+  },
+  {
+    key: "right_to_work",
+    title: "Right to work",
+    icon: "badge",
+    explained: "Show us you're allowed to work in the UK. Choose your nationality to see exactly what to bring or send.",
+    expect: "Our HR team checks your documents and ticks this off.",
+    defaultOn: true,
+  },
+  {
+    key: "health",
+    title: "Health questionnaire",
+    icon: "health_and_safety",
+    explained: "A confidential questionnaire from our Occupational Health provider, so we can put any support or adjustments in place for you.",
+    expect: "It comes to you by email from Occupational Health. Your answers go to them, not to us. They just tell us when you're cleared.",
+    defaultOn: true,
+  },
+  {
+    key: "employment_history",
+    title: "Employment history",
+    icon: "work_history",
+    explained: "Your full work history since leaving education, with any gaps explained.",
+    expect: "Our HR team checks it and ticks this off.",
+    defaultOn: false,
+  },
+  {
+    key: "driving",
+    title: "Driving for work",
+    icon: "directions_car",
+    explained: "Only if you'll drive as part of your job: vehicle checks, business insurance and a licence check code.",
+    expect: "Our HR team checks your details and ticks this off.",
+    defaultOn: false,
+  },
+];
+
+export const STEP_KEYS = STEP_CATALOGUE.map((s) => s.key);
+export const DEFAULT_STEPS: StepKey[] = STEP_CATALOGUE.filter((s) => s.defaultOn).map((s) => s.key);
+export const stepDef = (k: StepKey) => STEP_CATALOGUE.find((s) => s.key === k)!;
+
+export function activeSteps(rec: CandidateRecord): StepKey[] {
+  const chosen = Array.isArray(rec.steps) ? rec.steps : DEFAULT_STEPS;
+  return STEP_KEYS.filter((k) => chosen.includes(k)); // catalogue order
+}
+
+export type StepState = "action" | "waiting" | "done" | "issue";
+
+export interface TimelinePoint {
+  label: string;
+  date: string | null; // ISO or YYYY-MM-DD
+  done: boolean;
+  future?: boolean; // an expected date, not something that has happened
+}
+
+export interface StepView {
+  key: StepKey;
+  title: string;
+  icon: string;
+  explained: string;
+  expect: string;
+  state: StepState;
+  status: string; // one short line
+  href: string | null; // where the candidate does their part
+  actionLabel: string | null;
+  timeline: TimelinePoint[];
+  note: string | null;
+}
+
+/** References the candidate has to provide, given their steps and answers. */
+export function referenceNeeds(rec: CandidateRecord) {
+  const steps = activeSteps(rec);
+  return {
+    personal: steps.includes("personal_reference"),
+    employer: steps.includes("employment_reference"),
+    care: steps.includes("employment_reference") && rec.workedInCare === true,
+  };
+}
+
+export function computeSteps(rec: CandidateRecord, refs: CandidateReference[]) {
+  const filled = refs.filter(isReferenceFilled);
+  const check = (k: ChecklistKey) => rec.checks[k]?.done === true;
+  const views: StepView[] = activeSteps(rec).map((key) => {
+    const def = stepDef(key);
+    const sp = rec.stepProgress[key] ?? {};
+    const base: StepView = {
+      key,
+      title: def.title,
+      icon: def.icon,
+      explained: def.explained,
+      expect: def.expect,
+      state: "waiting",
+      status: "",
+      href: null,
+      actionLabel: null,
+      timeline: [],
+      note: sp.note?.trim() || null,
+    };
+    const adminDone = !!sp.completedAt && sp.outcome !== "not_clear";
+    const issue = sp.outcome === "not_clear";
+
+    const refStep = (kinds: ReferenceKind[], label: string): StepView => {
+      const mine = filled.filter((r) => kinds.includes(r.kind));
+      const sent = mine.filter((r) => r.status !== "draft");
+      const back = mine.filter((r) => r.status === "received");
+      const needAnswers =
+        key === "employment_reference" &&
+        (rec.workedInCare === null || rec.workedWithVulnerable === null);
+      const missing = missingMandatoryReferences(refs, {
+        personal: key === "personal_reference",
+        employer: key === "employment_reference",
+        care: key === "employment_reference" && rec.workedInCare === true,
+      });
+      const timeline: TimelinePoint[] = mine.map((r) => ({
+        label: `${r.refereeName}${r.organisation ? `, ${r.organisation}` : ""}: ${
+          r.status === "received" ? "reference back" : r.status === "requested" ? "request sent" : "not sent yet"
+        }`,
+        date: r.receivedAt ?? r.requestedAt,
+        done: r.status === "received",
+      }));
+      if (adminDone || (sent.length > 0 && back.length === sent.length && missing.length === 0))
+        return { ...base, state: "done", status: `${label} back`, timeline };
+      if (needAnswers || missing.length > 0 || !rec.referencePermission || sent.length === 0)
+        return {
+          ...base,
+          state: "action",
+          status: needAnswers
+            ? "Answer two quick questions and add your referees"
+            : !rec.referencePermission
+              ? "Add your referees and agree to us contacting them"
+              : `Add your ${missing.join(" and ") || "referees"}`,
+          href: "/onboarding/references",
+          actionLabel: "Add referees",
+          timeline,
+        };
+      return {
+        ...base,
+        state: "waiting",
+        status: `${back.length} of ${sent.length} back. We're chasing the rest for you.`,
+        timeline,
+      };
+    };
+
+    switch (key) {
+      case "contract": {
+        const signed = rec.offerSignature;
+        return signed
+          ? { ...base, state: "done", status: "Signed", href: "/offer", actionLabel: "View contract", timeline: [{ label: "You signed your contract", date: signed.signedAt, done: true }] }
+          : { ...base, state: "action", status: "Ready for you to sign", href: "/offer", actionLabel: "Read & sign" };
+      }
+      case "personal_reference":
+        return refStep(["personal"], "Reference");
+      case "employment_reference":
+        return refStep(["employer", "care_education"], "References");
+      case "dbs": {
+        const timeline: TimelinePoint[] = [
+          { label: "You completed your application", date: rec.dbsSubmittedAt, done: !!rec.dbsSubmittedAt },
+          { label: "Sent off", date: sp.sentAt ?? null, done: !!sp.sentAt },
+          { label: "Expected back", date: sp.expectedAt ?? null, done: !!sp.completedAt, future: !sp.completedAt },
+          { label: sp.outcome === "clear" ? "Back and clear" : "Back", date: sp.completedAt ?? null, done: !!sp.completedAt },
+        ];
+        if (issue) return { ...base, state: "issue", status: "Back. We'll be in touch to talk it through.", timeline };
+        if (adminDone || check("dbs_complete")) return { ...base, state: "done", status: "Back and clear", timeline };
+        if (sp.sentAt)
+          return { ...base, state: "waiting", status: sp.expectedAt ? `Sent off. Expected back around ${formatDate(sp.expectedAt)}.` : "Sent off. We'll let you know when it's back.", timeline };
+        if (!rec.dbsSubmittedAt)
+          return { ...base, state: "action", status: "Complete your Ucheck application", href: "/onboarding/dbs", actionLabel: "What to do", timeline };
+        return { ...base, state: "waiting", status: "Application received. We'll send it off shortly.", timeline };
+      }
+      case "right_to_work": {
+        const timeline: TimelinePoint[] = [
+          { label: "You gave your details", date: rec.rtwSubmittedAt, done: !!rec.rtwSubmittedAt },
+          { label: "Documents checked", date: sp.completedAt ?? rec.checks.right_to_work?.at ?? null, done: adminDone || check("right_to_work") },
+        ];
+        if (adminDone || check("right_to_work")) return { ...base, state: "done", status: "Checked", href: "/onboarding/right-to-work", actionLabel: "View", timeline };
+        if (!rec.rtwSubmittedAt) return { ...base, state: "action", status: "Tell us your nationality to see what's needed", href: "/onboarding/right-to-work", actionLabel: "Start", timeline };
+        return { ...base, state: "waiting", status: "With our HR team to check", href: "/onboarding/right-to-work", actionLabel: "View", timeline };
+      }
+      case "health": {
+        const timeline: TimelinePoint[] = [
+          { label: "Sent to you by Occupational Health", date: sp.sentAt ?? null, done: !!sp.sentAt },
+          { label: "You completed it", date: rec.healthCompletedAt, done: !!rec.healthCompletedAt },
+          { label: "Cleared", date: sp.completedAt ?? null, done: adminDone },
+        ];
+        if (issue) return { ...base, state: "issue", status: "Occupational Health will be in touch.", timeline };
+        if (adminDone || check("health_clearance")) return { ...base, state: "done", status: "Cleared", timeline };
+        if (rec.healthCompletedAt) return { ...base, state: "waiting", status: "With Occupational Health", timeline };
+        if (sp.sentAt) return { ...base, state: "action", status: "Check your email from Occupational Health", actionLabel: "I've completed it", timeline };
+        return { ...base, state: "waiting", status: "We'll ask Occupational Health to send it to you", timeline };
+      }
+      case "employment_history": {
+        if (adminDone || check("employment_history")) return { ...base, state: "done", status: "Checked", href: "/onboarding/employment-history", actionLabel: "View" };
+        if (!rec.employmentSubmittedAt) return { ...base, state: "action", status: "Not filled in yet", href: "/onboarding/employment-history", actionLabel: "Start" };
+        return { ...base, state: "waiting", status: "With our HR team to check", href: "/onboarding/employment-history", actionLabel: "View" };
+      }
+      case "driving": {
+        if (adminDone || check("driving")) return { ...base, state: "done", status: "Checked", href: "/onboarding/driving", actionLabel: "View" };
+        if (!rec.drivingSubmittedAt) return { ...base, state: "action", status: "Not filled in yet", href: "/onboarding/driving", actionLabel: "Start" };
+        return { ...base, state: "waiting", status: "With our HR team to check", href: "/onboarding/driving", actionLabel: "View" };
+      }
+    }
+  });
+
+  const done = views.filter((v) => v.state === "done").length;
+  const total = views.length;
+  return {
+    steps: views,
+    done,
+    total,
+    percent: total ? Math.round((done / total) * 100) : 0,
+    allDone: total > 0 && done === total,
+    next: views.find((v) => v.state === "action") ?? null,
+    waiting: views.filter((v) => v.state === "waiting"),
+  };
+}
+
+/* ─────────────────────────── Pay & contract ─────────────────────────── */
+
+export function formatSalary(rec: Pick<CandidateRecord, "salary" | "salaryType" | "salaryAmount">): string {
+  const n = Number(String(rec.salaryAmount ?? "").replace(/[£,\s]/g, ""));
+  if (rec.salaryType && Number.isFinite(n) && n > 0) {
+    const money = n.toLocaleString("en-GB", {
+      style: "currency",
+      currency: "GBP",
+      minimumFractionDigits: rec.salaryType === "hourly" || !Number.isInteger(n) ? 2 : 0,
+      maximumFractionDigits: 2,
+    });
+    return rec.salaryType === "hourly" ? `${money} per hour` : `${money} per year`;
+  }
+  return rec.salary ?? "";
+}
+
+/**
+ * Make admin-written HTML (contract templates) safe to show. Allowlist, not
+ * blocklist: the output is rebuilt from scratch with only plain formatting
+ * tags and no attributes, except a checked href on links. Anything else
+ * (scripts, event handlers, styles, embeds) is dropped; stray "<" and ">"
+ * become text.
+ */
+const SAFE_TAGS = new Set([
+  "p", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li",
+  "strong", "b", "em", "i", "u", "s", "small", "sub", "sup", "blockquote",
+  "span", "div", "table", "thead", "tbody", "tfoot", "tr", "th", "td", "a",
+]);
+const VOID_TAGS = new Set(["br", "hr"]);
+const escText = (t: string) => t.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function safeHref(attrs: string): string | null {
+  const m = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(attrs);
+  const raw = (m?.[1] ?? m?.[2] ?? m?.[3] ?? "").trim();
+  if (!raw || /[\u0000-\u001f\s]/.test(raw)) return null;
+  if (!/^(https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i.test(raw)) return null;
+  return raw.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+export function sanitizeHtml(html: string): string {
+  const tag = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^<>]*)>/g;
+  let out = "";
+  let last = 0;
+  for (let m = tag.exec(html); m; m = tag.exec(html)) {
+    out += escText(html.slice(last, m.index));
+    last = tag.lastIndex;
+    const [, closing, rawName, attrs = ""] = m;
+    const name = rawName?.toLowerCase();
+    if (!name || !SAFE_TAGS.has(name)) continue; // comments and unknown tags vanish
+    if (closing) {
+      if (!VOID_TAGS.has(name)) out += `</${name}>`;
+    } else if (name === "a") {
+      const href = safeHref(attrs);
+      out += href ? `<a href="${href}" rel="noopener noreferrer">` : "<a>";
+    } else {
+      out += `<${name}>`;
+    }
+  }
+  return out + escText(html.slice(last));
+}
+
+/** The contract this person signs: their tailored one, or the generic template. */
+export function renderContract(
+  templateHtml: string,
+  data: { fullName: string; department: string | null; roleTag: string; record: CandidateRecord },
+): string {
+  const source = data.record.contractHtml?.trim() ? data.record.contractHtml : templateHtml;
+  return sanitizeHtml(renderOfferLetter(source, data));
+}
+
+/** True if `iso` is within the last `days` days. */
+export function isWithinDays(iso: string, days: number): boolean {
+  return Date.now() - new Date(iso).getTime() < days * 86_400_000;
+}

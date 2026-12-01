@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getAllCandidateRecords, getAllReferences } from "@/lib/recruitment-data";
-import { computeChecklist } from "@/lib/recruitment";
+import { computeChecklist, computeSteps } from "@/lib/recruitment";
+import { JOURNEY_ENABLED } from "@/lib/features";
 import {
   getDepartments,
   getManagers,
@@ -28,7 +29,9 @@ export default async function ManageStartersPage() {
   ]);
   const onboarding = (id: string) => {
     const rec = records[id];
-    return rec ? computeChecklist(rec, references.filter((r) => r.userId === id)) : null;
+    if (!rec) return null;
+    const refs = references.filter((r) => r.userId === id);
+    return JOURNEY_ENABLED ? computeChecklist(rec, refs) : computeSteps(rec, refs);
   };
   const managerOptions = managers.map((m) => ({
     id: m.id,
@@ -122,7 +125,7 @@ export default async function ManageStartersPage() {
                             <>
                               <ProgressBar value={c.percent} />
                               <span className="mt-1 block text-xs font-bold text-on-surface-variant">
-                                {c.done}/{c.total} checks · View
+                                {c.done}/{c.total} {JOURNEY_ENABLED ? "checks" : "steps"} · View
                               </span>
                             </>
                           ) : (

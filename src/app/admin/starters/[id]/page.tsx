@@ -6,10 +6,12 @@ import { siteUrl } from "@/lib/config";
 import {
   getCandidateRecord,
   getProfileById,
+  getRecruitmentSettings,
   getReferences,
 } from "@/lib/recruitment-data";
 import {
   computeChecklist,
+  computeSteps,
   emptyRecord,
   findGaps,
   formatDate,
@@ -25,6 +27,8 @@ import {
   AdminReferences,
   CandidateDetailsForm,
   ResetOfferButton,
+  StartDatePanel,
+  StepEditor,
 } from "./AdminCandidate";
 
 export const metadata: Metadata = { title: "Admin · Candidate" };
@@ -66,13 +70,15 @@ export default async function CandidatePage({
   const { id } = await params;
   const profile = await getProfileById(id);
   if (!profile) notFound();
-  const [record, references] = await Promise.all([
+  const [record, references, settings] = await Promise.all([
     getCandidateRecord(id),
     // Admin-only page: includes referee links and responses.
     getReferences(id, { withSecrets: true }),
+    getRecruitmentSettings(),
   ]);
   const rec = record ?? emptyRecord(id);
   const checklist = computeChecklist(rec, references);
+  const tracker = computeSteps(rec, references);
   const history = rec.employmentHistory;
   const gaps = history ? findGaps(history.leftEducation, history.entries) : [];
 
@@ -101,30 +107,54 @@ export default async function CandidatePage({
             Onboarding
           </p>
           <p className="text-2xl font-black text-primary-container">
-            {checklist.done}/{checklist.total} · {checklist.percent}%
+            {tracker.done}/{tracker.total} steps · {tracker.percent}%
           </p>
-          <ProgressBar value={checklist.percent} className="mt-1" />
+          <ProgressBar value={tracker.percent} className="mt-1" />
         </div>
       </div>
 
       {!record && (
         <p className="mt-4 rounded-xl bg-tertiary-fixed/40 px-4 py-3 text-sm font-bold text-on-tertiary-fixed-variant">
-          This starter was added before the digital recruitment process, so they
-          skip the welcome video and offer letter. Saving details below starts a
-          record for them — they&rsquo;ll then be asked to watch the welcome
-          video and sign an offer letter when they next log in.
+          This person doesn&rsquo;t have an onboarding record yet. Saving their
+          details below starts one, and their onboarding dashboard appears the
+          next time they sign in.
         </p>
       )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
         <div className="flex flex-col gap-6 lg:col-span-3">
-          <Panel title="Checklist" icon="checklist">
-            <AdminChecklist
+          <Panel title="Onboarding steps" icon="checklist">
+            <p className="text-sm text-on-surface-variant">
+              Update a step whenever something changes. It appears on their dashboard straight away, and they get a branded email telling them to take a look.
+            </p>
+            <ul className="mt-2 divide-y divide-outline-variant/40">
+              {tracker.steps.map((st) => (
+                <StepEditor
+                  key={st.key}
+                  userId={id}
+                  step={st.key}
+                  title={st.title}
+                  icon={st.icon}
+                  status={st.status}
+                  state={st.state}
+                  progress={rec.stepProgress[st.key] ?? {}}
+                />
+              ))}
+            </ul>
+            {(rec.workedInCare !== null || rec.workedWithVulnerable !== null) && (
+              <div className="mt-3 rounded-lg bg-surface-container-low p-3 text-sm">
+                <Row label="Ever worked in health & social care or education?" value={rec.workedInCare === null ? null : rec.workedInCare ? "Yes" : "No"} />
+                <Row label="Ever worked with vulnerable adults or people?" value={rec.workedWithVulnerable === null ? null : rec.workedWithVulnerable ? "Yes" : "No"} />
+              </div>
+            )}
+          </Panel>
+
+          <Panel title="Start date" icon="celebration">
+            <StartDatePanel
               userId={id}
-              items={checklist.items}
-              overridden={Object.keys(rec.checks).filter(
-                (k) => rec.checks[k as ChecklistKey],
-              )}
+              startDate={rec.startDate}
+              confirmedAt={rec.startConfirmedAt}
+              allDone={tracker.allDone}
             />
           </Panel>
 
@@ -213,20 +243,33 @@ export default async function CandidatePage({
               </>
             )}
           </Panel>
+          <details className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-5">
+            <summary className="cursor-pointer font-black text-on-surface">HR checklist (detailed)</summary>
+            <div className="mt-3">
+              <AdminChecklist
+                userId={id}
+                items={checklist.items}
+                overridden={Object.keys(rec.checks).filter(
+                  (k) => rec.checks[k as ChecklistKey],
+                )}
+              />
+            </div>
+          </details>
         </div>
 
         <div className="flex flex-col gap-6 lg:col-span-2">
-          <Panel title="Personal & offer details" icon="badge">
-            <CandidateDetailsForm userId={id} record={rec} />
+          <Panel title="Details, pay & contract" icon="badge">
+            <CandidateDetailsForm
+              userId={id}
+              record={rec}
+              person={{ fullName: profile.fullName, department: profile.department, roleTag: profile.roleTag }}
+              templateHtml={settings.offerLetterHtml}
+            />
           </Panel>
 
           <Panel title="Recruitment steps" icon="flag">
             <Row
-              label="Welcome video watched"
-              value={formatDate(rec.welcomeWatchedAt)}
-            />
-            <Row
-              label="Offer letter signed"
+              label="Contract signed"
               value={
                 rec.offerSignature ? (
                   <span className="flex flex-col items-end">

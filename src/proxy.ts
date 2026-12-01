@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { JOURNEY_ENABLED, JOURNEY_PATHS } from "@/lib/features";
 
 /**
  * Next 16 "Proxy" (formerly Middleware). Two jobs:
@@ -73,6 +74,15 @@ export async function proxy(request: NextRequest) {
     const mfaUrl = new URL("/mfa", request.url);
     if (pathname === "/reset-password") mfaUrl.searchParams.set("next", "/reset-password");
     return redirectKeepingCookies(mfaUrl, response);
+  }
+  // Gamified journey switched off: its pages go to the onboarding dashboard.
+  if (
+    isAuthed &&
+    !JOURNEY_ENABLED &&
+    (pathname === "/onboarding" ||
+      JOURNEY_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`)))
+  ) {
+    return redirectKeepingCookies(new URL("/home", request.url), response);
   }
   if (isAuthed && pathname === "/login") {
     return redirectKeepingCookies(new URL("/home", request.url), response);

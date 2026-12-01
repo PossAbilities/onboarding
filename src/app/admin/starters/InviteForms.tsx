@@ -7,6 +7,8 @@ import {
   type InviteState,
 } from "@/app/actions/admin";
 import { Icon } from "@/components/ui/Icon";
+import { STEP_CATALOGUE } from "@/lib/recruitment";
+import { JOURNEY_ENABLED } from "@/lib/features";
 
 export interface ManagerOption {
   id: string;
@@ -49,9 +51,8 @@ export function InviteStarterForm({
         <Icon name="person_add" className="text-secondary" fill /> Set up a candidate
       </h3>
       <p className="mt-1 text-sm text-on-surface-variant">
-        They&rsquo;ll receive their log in details by email. When they first sign
-        in they&rsquo;ll see Rachel&rsquo;s welcome video, then their conditional
-        offer letter to sign.
+        They&rsquo;ll get an email to set a password and two-step sign-in. Then
+        they see their onboarding dashboard, starting with their contract to sign.
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm font-bold text-on-surface">
@@ -64,7 +65,7 @@ export function InviteStarterForm({
           />
         </label>
         <label className="flex flex-col gap-1 text-sm font-bold text-on-surface">
-          Work email
+          Email
           <input
             name="email"
             type="email"
@@ -74,7 +75,7 @@ export function InviteStarterForm({
           />
         </label>
         <label className="flex flex-col gap-1 text-sm font-bold text-on-surface">
-          Role
+          Job role
           <select
             name="roleTag"
             className="field-focus rounded-lg border-2 border-outline-variant bg-surface-container-lowest px-3 py-2.5 font-normal"
@@ -95,7 +96,7 @@ export function InviteStarterForm({
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm font-bold text-on-surface sm:col-span-2">
+        <label className={`flex flex-col gap-1 text-sm font-bold text-on-surface sm:col-span-2 ${JOURNEY_ENABLED ? "" : "hidden"}`}>
           Assigned manager
           <select
             name="managerId"
@@ -120,7 +121,7 @@ export function InviteStarterForm({
       </p>
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm font-bold text-on-surface sm:col-span-2">
-          Address
+          Home address
           <textarea
             name="address"
             rows={3}
@@ -128,34 +129,30 @@ export function InviteStarterForm({
             className="field-focus rounded-lg border-2 border-outline-variant bg-surface-container-lowest px-3 py-2.5 font-normal"
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm font-bold text-on-surface">
-          Date of birth
-          <input
-            name="dateOfBirth"
-            type="date"
-            className="field-focus rounded-lg border-2 border-outline-variant bg-surface-container-lowest px-3 py-2.5 font-normal"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-bold text-on-surface">
-          National Insurance number
-          <input
-            name="niNumber"
-            placeholder="QQ123456C"
-            autoComplete="off"
-            className="field-focus rounded-lg border-2 border-outline-variant bg-surface-container-lowest px-3 py-2.5 font-normal uppercase"
-          />
-        </label>
       </div>
 
       <p className="mt-5 text-xs font-bold uppercase tracking-wide text-on-surface-variant">
-        Offer letter
+        Pay &amp; hours (for their contract)
       </p>
-      <div className="mt-2 grid gap-3 sm:grid-cols-3">
+      <div className="mt-2 grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm font-bold text-on-surface">
-          Salary
+          Pay
+          <select
+            name="salaryType"
+            defaultValue=""
+            className="field-focus rounded-lg border-2 border-outline-variant bg-surface-container-lowest px-3 py-2.5 font-normal"
+          >
+            <option value="">Choose…</option>
+            <option value="annual">Annual salary</option>
+            <option value="hourly">Per hour (e.g. relief staff)</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-bold text-on-surface">
+          Amount (£)
           <input
-            name="salary"
-            placeholder="£24,500 per annum"
+            name="salaryAmount"
+            inputMode="decimal"
+            placeholder="24500 or 12.60"
             className="field-focus rounded-lg border-2 border-outline-variant bg-surface-container-lowest px-3 py-2.5 font-normal"
           />
         </label>
@@ -168,13 +165,28 @@ export function InviteStarterForm({
           />
         </label>
         <label className="flex flex-col gap-1 text-sm font-bold text-on-surface">
-          Start date
+          Expected start date
           <input
             name="startDate"
             type="date"
             className="field-focus rounded-lg border-2 border-outline-variant bg-surface-container-lowest px-3 py-2.5 font-normal"
           />
         </label>
+      </div>
+
+      <p className="mt-5 text-xs font-bold uppercase tracking-wide text-on-surface-variant">
+        Onboarding steps
+      </p>
+      <p className="mt-1 text-xs text-on-surface-variant">
+        Tick what this person needs to do. You can change this later, and choose a tailored contract, on their page.
+      </p>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        {STEP_CATALOGUE.map((st) => (
+          <label key={st.key} className="flex items-center gap-2 rounded-lg border border-outline-variant/60 px-3 py-2 text-sm font-bold text-on-surface">
+            <input type="checkbox" name="steps" value={st.key} defaultChecked={st.defaultOn} className="h-5 w-5 accent-[#ec008c]" />
+            <Icon name={st.icon} size={18} className="text-secondary" /> {st.title}
+          </label>
+        ))}
       </div>
       <Notice state={state} />
       <button

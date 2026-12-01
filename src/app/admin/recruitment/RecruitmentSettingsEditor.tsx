@@ -100,7 +100,7 @@ export function RecruitmentSettingsEditor({
       <Section
         title="Welcome pop-up & video"
         icon="celebration"
-        description="Shown the first time a candidate logs in, before their offer letter."
+        description="Shown the first time a candidate logs in, before their contract (only used when the full journey is switched on)."
       >
         <label className={label}>
           Pop-up heading
@@ -142,9 +142,9 @@ export function RecruitmentSettingsEditor({
       </Section>
 
       <Section
-        title="Conditional offer letter"
+        title="Generic contract"
         icon="contract"
-        description="HTML is supported. Merge tags are filled in with each candidate's details — set salary and hours when you set them up."
+        description="The contract every candidate signs unless you give them a tailored one on their page. HTML is supported. Merge tags are filled in with each person's details (job role, pay, hours, start date, address)."
       >
         <div className="flex flex-wrap gap-1.5">
           {OFFER_MERGE_TAGS.map((t) => (
