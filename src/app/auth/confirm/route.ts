@@ -10,7 +10,10 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type");
-  const next = searchParams.get("next") ?? "/accept-invite";
+  // Only ever send people on to our own pages (blocks "@evil.com"-style tricks).
+  const ALLOWED_NEXT = ["/accept-invite", "/reset-password"];
+  const requested = searchParams.get("next") ?? "/accept-invite";
+  const next = ALLOWED_NEXT.includes(requested) ? requested : "/accept-invite";
 
   const supabase = await createSupabaseServerClient();
 

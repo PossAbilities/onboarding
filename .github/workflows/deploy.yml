@@ -1,9 +1,10 @@
 name: Deploy onboarding to Ryan's Cloud (VPS)
 
 # Push-to-deploy: on every push to main, package the repo, ship it to the Hetzner
-# VPS, and run the existing build script there (which extracts the tarball to
-# /opt/onboarding, writes the self-hosted .env, builds ryan-cloud-onboarding:latest
-# and restarts the ryan-onboarding container behind the shared mhfa-caddy proxy).
+# VPS, and run scripts/deploy/build-vps.sh there (extracts to /opt/onboarding,
+# writes the self-hosted .env, builds ryan-cloud-onboarding:latest, restarts the
+# ryan-onboarding container behind the shared Caddy proxy, health-checks it and
+# rolls back to the previous image if it fails).
 #
 # Required repo secrets (Settings -> Secrets and variables -> Actions):
 #   VPS_SSH_KEY  - the deploy private key, base64-encoded (base64 -w0 key).
@@ -57,4 +58,4 @@ jobs:
         run: >
           ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new
           "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}"
-          "bash /opt/onboarding-deploy/build.sh"
+          "mkdir -p onboarding-deploy && tar xzf onboarding-frontend.tar.gz -C onboarding-deploy ./scripts/deploy/build-vps.sh && bash onboarding-deploy/scripts/deploy/build-vps.sh"

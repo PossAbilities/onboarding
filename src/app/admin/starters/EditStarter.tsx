@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
 import { updateStarterAction } from "@/app/actions/admin";
 import type { ManagerOption } from "./InviteForms";
+import { ResetTwoFactor } from "../ResetTwoFactor";
 
 export function EditStarter({
   starter,
@@ -115,6 +116,13 @@ export function EditStarter({
                   Sets their personalised &ldquo;Meet Your Manager&rdquo; mission.
                 </span>
               </label>
+            </div>
+
+            <div className="mt-5 border-t border-outline-variant/50 pt-4">
+              <span className="text-sm font-bold text-on-surface">Two-step sign-in</span>
+              <div className="mt-1">
+                <ResetTwoFactor userId={starter.id} name={starter.fullName} />
+              </div>
             </div>
 
             <div className="mt-6 flex justify-end gap-2">

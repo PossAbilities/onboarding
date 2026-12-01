@@ -18,9 +18,9 @@ export function AcceptInviteForm() {
           name="password"
           type="password"
           required
-          minLength={8}
+          minLength={10}
           autoComplete="new-password"
-          placeholder="At least 8 characters"
+          placeholder="At least 10 characters"
           className="field-focus rounded-lg border-2 border-outline-variant bg-surface-container-lowest px-4 py-3"
         />
       </label>
@@ -30,7 +30,7 @@ export function AcceptInviteForm() {
           name="confirm"
           type="password"
           required
-          minLength={8}
+          minLength={10}
           autoComplete="new-password"
           className="field-focus rounded-lg border-2 border-outline-variant bg-surface-container-lowest px-4 py-3"
         />
