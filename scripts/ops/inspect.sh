@@ -3,7 +3,7 @@
 # self-hosted Supabase stacks. Changes nothing. Secret values are redacted.
 redact() { sed -E 's/^([A-Za-z0-9_]*(KEY|SECRET|PASSWORD|TOKEN|PASS|JWT)[A-Za-z0-9_]*[[:space:]]*[=:][[:space:]]*).+/\1<redacted>/I'; }
 
-echo "== host"; uname -a; free -h; df -h / | tail -1; nproc
+echo "== host"; id; pwd; uname -a; free -h; df -h / | tail -1; nproc
 echo "== containers"; docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}'
 echo "== networks"; docker network ls --format '{{.Name}}'
 echo "== /opt"; ls -la /opt

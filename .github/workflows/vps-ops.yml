@@ -44,10 +44,10 @@ jobs:
           script="$(tr -cd 'a-zA-Z0-9._-' < scripts/ops/RUN)"
           test -f "scripts/ops/$script" || { echo "no such script"; exit 1; }
           tar czf "$RUNNER_TEMP/ops.tgz" -C scripts ops
-          scp -q -i ~/.ssh/deploy_key "$RUNNER_TEMP/ops.tgz" "$VPS_USER@$VPS_HOST:/root/onboarding-ops.tgz"
+          scp -q -i ~/.ssh/deploy_key "$RUNNER_TEMP/ops.tgz" "$VPS_USER@$VPS_HOST:onboarding-ops.tgz"
           set +e
           ssh -i ~/.ssh/deploy_key "$VPS_USER@$VPS_HOST" \
-            "rm -rf /root/onboarding-ops && mkdir -p /root/onboarding-ops && tar xzf /root/onboarding-ops.tgz -C /root/onboarding-ops && cd /root/onboarding-ops/ops && bash ./$script" \
+            "rm -rf onboarding-ops && mkdir -p onboarding-ops && tar xzf onboarding-ops.tgz -C onboarding-ops && cd onboarding-ops/ops && bash ./$script" \
             > "$RUNNER_TEMP/out.txt" 2>&1
           code=$?
           set -e
