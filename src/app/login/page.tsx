@@ -3,17 +3,26 @@ import { Logo } from "@/components/ui/Logo";
 import { Icon } from "@/components/ui/Icon";
 import { ContactEmail } from "@/components/ui/ContactEmail";
 import { isSupabaseConfigured } from "@/lib/config";
+import { JOURNEY_ENABLED } from "@/lib/features";
 import { LoginForm } from "./LoginForm";
 import { DemoLogin } from "./DemoLogin";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-const HIGHLIGHTS = [
+const JOURNEY_HIGHLIGHTS = [
   { icon: "play_circle", text: "Welcome video from our leadership" },
   { icon: "diversity_3", text: "Meet the directors & our culture" },
   { icon: "workspace_premium", text: "Earn badges as you progress" },
   { icon: "emoji_events", text: "Finish with your official certificate" },
 ];
+
+const ONBOARDING_HIGHLIGHTS = [
+  { icon: "contract", text: "Sign your contract online" },
+  { icon: "track_changes", text: "See every check as it happens" },
+  { icon: "mark_email_unread", text: "Get an email whenever there's an update" },
+  { icon: "celebration", text: "Find out your start date" },
+];
+const HIGHLIGHTS = JOURNEY_ENABLED ? JOURNEY_HIGHLIGHTS : ONBOARDING_HIGHLIGHTS;
 
 export default function LoginPage() {
   return (
@@ -57,7 +66,9 @@ export default function LoginPage() {
           </div>
           <h2 className="text-3xl font-black text-on-surface">Sign in</h2>
           <p className="mt-2 text-on-surface-variant">
-            Pick up where you left off on your induction journey.
+            {JOURNEY_ENABLED
+              ? "Pick up where you left off on your induction journey."
+              : "See where you are with your onboarding."}
           </p>
 
           <div className="mt-8">
