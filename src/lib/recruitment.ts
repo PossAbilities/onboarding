@@ -994,13 +994,23 @@ export function formatSalary(rec: Pick<CandidateRecord, "salary" | "salaryType" 
  */
 export function sanitizeHtml(html: string): string {
   const BAD = "script|style|iframe|object|embed|form|input|button|textarea|select|link|meta|base|svg|math";
-  return html
-    // whole elements with their contents…
-    .replace(new RegExp(`<\\s*(${BAD})\\b[^>]*>[\\s\\S]*?<\\s*\\/\\s*\\1\\s*>`, "gi"), "")
-    // …then any stray opening/closing/self-closing tags left over
-    .replace(new RegExp(`<\\s*\\/?\\s*(${BAD})\\b[^>]*>`, "gi"), "")
-    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/(href|src|xlink:href)\s*=\s*("|')?\s*(javascript|vbscript|data):[^"'>\s]*("|')?/gi, '$1="#"');
+  const pass = (h: string) =>
+    h
+      // whole elements with their contents…
+      .replace(new RegExp(`<\\s*(${BAD})\\b[^>]*>[\\s\\S]*?<\\s*\\/\\s*\\1\\s*>`, "gi"), "")
+      // …then any stray opening/closing/self-closing tags left over
+      .replace(new RegExp(`<\\s*\\/?\\s*(${BAD})\\b[^>]*>`, "gi"), "")
+      .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+      .replace(/(href|src|xlink:href)\s*=\s*("|')?\s*(javascript|vbscript|data):[^"'>\s]*("|')?/gi, '$1="#"');
+  // Repeat until nothing changes, so removing one piece can't reassemble another.
+  let out = html;
+  for (let i = 0; i < 20; i++) {
+    const next = pass(out);
+    if (next === out) return out;
+    out = next;
+  }
+  // Still changing after 20 passes: treat as hostile and show it as plain text.
+  return out.replace(/[<>]/g, "");
 }
 
 /** The contract this person signs: their tailored one, or the generic template. */
