@@ -15,8 +15,13 @@ NAME=ryan-onboarding
 IMAGE=ryan-cloud-onboarding
 
 echo "=== extract to $SRC ==="
+# Start from a clean copy so files deleted from the repo don't linger on the
+# server (and in the image). Only the app secrets (.env*) are kept.
+find "$SRC" -mindepth 1 -maxdepth 1 ! -name '.env*' -exec rm -rf {} +
 tar xzf "$HOME/onboarding-frontend.tar.gz" -C "$SRC"
 cd "$SRC"
+REV=$(cat REVISION 2>/dev/null || echo unknown)
+echo "revision: $REV"
 
 kong_env() { docker inspect ob-kong --format '{{range .Config.Env}}{{println .}}{{end}}' | grep "^$1=" | cut -d= -f2-; }
 ANON=$(kong_env SUPABASE_ANON_KEY)
@@ -48,10 +53,12 @@ echo "--- .env keys ---"; sed -E 's/=.*/=<set>/' .env
 
 echo "=== build $IMAGE:latest ==="
 docker image inspect "$IMAGE:latest" >/dev/null 2>&1 && docker tag "$IMAGE:latest" "$IMAGE:previous"
-docker build -q -t "$IMAGE:latest" \
+# Build output stays in the Actions log so a skipped or cached build is visible.
+docker build --progress=plain -t "$IMAGE:latest" \
   --build-arg NEXT_PUBLIC_SUPABASE_URL="$API_URL" \
   --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON" \
-  --build-arg NEXT_PUBLIC_SITE_URL="$SITE_URL" . >/dev/null
+  --build-arg NEXT_PUBLIC_SITE_URL="$SITE_URL" . 2>&1 \
+  | sed -E 's/(eyJ[A-Za-z0-9._-]+)/<jwt>/g'
 
 # Remember every network the current container is on (Caddy reaches it by name).
 NETS=$(docker inspect "$NAME" --format '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}' 2>/dev/null || true)
@@ -74,10 +81,12 @@ check() {
 
 echo "=== run $NAME on: $NETS ==="
 run "$IMAGE:latest"
-if check; then
-  echo "=== healthy (/login 200) ==="
+# The running container must be the commit we were asked to deploy.
+running_rev() { docker exec "$NAME" cat /app/REVISION 2>/dev/null || echo missing; }
+if check && [ "$(running_rev)" = "$REV" ]; then
+  echo "=== healthy (/login 200, revision $REV) ==="
 else
-  echo "!! new build failed its health check — rolling back"
+  echo "!! new build failed its health check or is not revision $REV (running: $(running_rev)) — rolling back"
   docker logs "$NAME" --tail 30 2>&1 | sed -E 's/(eyJ[A-Za-z0-9._-]+)/<jwt>/g'
   if docker image inspect "$IMAGE:previous" >/dev/null 2>&1; then run "$IMAGE:previous"; check || true; fi
   exit 1
