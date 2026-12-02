@@ -34,6 +34,7 @@ jobs:
 
       - name: Package frontend (no VCS / build artifacts / secrets)
         run: >
+          echo "$GITHUB_SHA" > REVISION &&
           tar czf "$RUNNER_TEMP/onboarding-frontend.tar.gz"
           --exclude=./.git
           --exclude=./node_modules
