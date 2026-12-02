@@ -32,7 +32,7 @@ export function AdminShell({
 }) {
   return (
     <div className="flex min-h-screen bg-background-soft">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-6 bg-primary p-5 text-on-primary lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-6 overflow-y-auto bg-primary p-5 text-on-primary lg:flex">
         <div>
           <Logo size="text-xl" href="/admin" onDark />
           <p className="mt-1 text-[11px] font-bold uppercase tracking-widest text-inverse-primary">

@@ -198,7 +198,7 @@ export function OnboardingDashboard({
                     >
                       <Icon name={st.state === "done" ? "check" : st.icon} size={26} fill={st.state === "done"} />
                     </span>
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-[1_1_14rem]">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-lg font-extrabold text-on-surface">{st.title}</h3>
                         <Chip tone={chip.tone}>{chip.label}</Chip>

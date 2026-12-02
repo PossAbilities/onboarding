@@ -72,7 +72,7 @@ export default async function AnalyticsPage() {
               <div className="h-6 flex-1 overflow-hidden rounded-full bg-surface-container-highest">
                 <div
                   className={clsx(
-                    "flex h-full items-center justify-end rounded-full pr-2 text-xs font-bold text-on-primary transition-all",
+                    "flex h-full items-center justify-end rounded-full pr-2 text-xs font-bold text-on-primary transition-[width]",
                     m.required ? "gradient-purple-pink" : "bg-teal-accent",
                   )}
                   style={{ width: `${Math.max(8, m.pct)}%` }}

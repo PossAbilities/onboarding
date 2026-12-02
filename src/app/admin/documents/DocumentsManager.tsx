@@ -92,12 +92,12 @@ export function DocumentsManager({
         {docs.map((d) => (
           <li
             key={d.id}
-            className="flex items-center gap-3 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-4"
+            className="flex flex-wrap items-center gap-3 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-4"
           >
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-fixed text-on-primary-fixed-variant">
               <Icon name={d.fileUrl ? "picture_as_pdf" : "description"} fill size={22} />
             </span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-[1_1_14rem]">
               <p className="truncate font-bold text-on-surface">{d.title}</p>
               <p className="truncate text-xs text-on-surface-variant">{d.description}</p>
             </div>

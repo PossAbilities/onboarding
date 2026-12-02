@@ -275,7 +275,7 @@ export function CollectionEditor({
         {items.map((item, i) => (
           <li
             key={item.id}
-            className="flex items-center gap-3 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-3"
+            className="flex flex-wrap items-center gap-3 rounded-lg border border-outline-variant/60 bg-surface-container-lowest p-3"
           >
             {spec.imageKey && (
               <span className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-surface-container-high">
@@ -293,7 +293,7 @@ export function CollectionEditor({
                 <Icon name={String(item[spec.iconKey]) || "star"} fill size={24} />
               </span>
             )}
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-[1_1_14rem]">
               <p className="truncate font-bold text-on-surface">
                 {String(item[spec.titleKey]) || "(untitled)"}
               </p>
@@ -304,7 +304,7 @@ export function CollectionEditor({
               )}
             </div>
             {spec.hasOrder && (
-              <div className="flex items-center">
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => move(item.id, -1)}

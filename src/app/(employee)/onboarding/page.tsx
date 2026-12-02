@@ -93,7 +93,7 @@ export default async function OnboardingPage() {
                     fill={state.done}
                   />
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-[1_1_14rem]">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-xs font-bold text-on-surface-variant">
                       Task {i + 1}

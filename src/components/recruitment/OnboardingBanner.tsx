@@ -31,7 +31,7 @@ export function OnboardingBanner({
             aria-label="Onboarding progress"
           >
             <div
-              className="h-full rounded-full bg-teal-accent transition-all"
+              className="h-full rounded-full bg-teal-accent transition-[width] duration-500 ease-out motion-reduce:transition-none"
               style={{ width: `${percent}%` }}
             />
           </div>

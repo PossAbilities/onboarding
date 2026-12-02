@@ -174,7 +174,7 @@ export function MissionEditor({
               </button>
               <div
                 className={clsx(
-                  "flex shrink-0 items-center",
+                  "flex shrink-0 items-center gap-1",
                   mod.id === selectedId ? "" : "opacity-0 group-hover:opacity-100",
                 )}
               >
