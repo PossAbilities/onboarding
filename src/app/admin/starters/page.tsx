@@ -74,7 +74,7 @@ export default async function ManageStartersPage() {
                 <th className="px-5 py-3">Role &amp; dept</th>
                 <th className="px-5 py-3">Manager</th>
                 <th className="px-5 py-3">Onboarding</th>
-                <th className="px-5 py-3">Induction</th>
+                {JOURNEY_ENABLED && <th className="px-5 py-3">Induction</th>}
                 <th className="px-5 py-3">Status</th>
                 <th className="px-5 py-3 text-right">Edit</th>
               </tr>
@@ -135,13 +135,15 @@ export default async function ManageStartersPage() {
                       );
                     })()}
                   </td>
-                  <td className="px-5 py-3">
-                    <ProgressBar
-                      value={Math.min(100, Math.round((s.journeyPoints / 1500) * 100))}
-                      showLabel
-                      className="w-28"
-                    />
-                  </td>
+                  {JOURNEY_ENABLED && (
+                    <td className="px-5 py-3">
+                      <ProgressBar
+                        value={Math.min(100, Math.round((s.journeyPoints / 1500) * 100))}
+                        showLabel
+                        className="w-28"
+                      />
+                    </td>
+                  )}
                   <td className="px-5 py-3">
                     <Chip
                       tone={

@@ -10,6 +10,7 @@ import {
 import { Icon } from "@/components/ui/Icon";
 import { Chip } from "@/components/ui/Chip";
 import { ListSettingsEditor } from "./ListSettingsEditor";
+import { JOURNEY_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = { title: "Admin · System Config" };
 
@@ -76,8 +77,11 @@ export default async function SettingsPage() {
 
       {/* Journey rules */}
       <div className="mt-6 rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-5 journey-card-shadow">
-        <h2 className="text-lg font-black text-on-surface">Journey rules</h2>
+        <h2 className="text-lg font-black text-on-surface">{JOURNEY_ENABLED ? "Journey rules" : "Emails"}</h2>
         <div className="mt-3 flex flex-col divide-y divide-outline-variant/40">
+          {/* Journey switches only matter while the gamified journey is on. */}
+          {JOURNEY_ENABLED && (
+            <>
           <Toggle
             label="Sequential unlock"
             note="Starters must complete required missions in order."
@@ -93,6 +97,8 @@ export default async function SettingsPage() {
             note="Hidden collectibles unlock the Navigator badge."
             on
           />
+            </>
+          )}
           <Link
             href="/admin/emails"
             className="-mx-2 flex items-center justify-between gap-4 rounded-lg px-2 py-3 transition-colors hover:bg-surface-container"

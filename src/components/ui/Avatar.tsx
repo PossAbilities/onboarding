@@ -1,4 +1,7 @@
+"use client";
+
 /* eslint-disable @next/next/no-img-element */
+import { useEffect, useRef, useState } from "react";
 import { clsx } from "@/lib/cn";
 
 export function Avatar({
@@ -14,6 +17,13 @@ export function Avatar({
   className?: string;
   ring?: boolean;
 }) {
+  const [broken, setBroken] = useState(false);
+  const img = useRef<HTMLImageElement>(null);
+  // A photo can fail before React is listening for onError; catch that too.
+  useEffect(() => {
+    const el = img.current;
+    if (el?.complete && el.naturalWidth === 0) setBroken(true);
+  }, [src]);
   const initials = name
     .split(" ")
     .map((p) => p[0])
@@ -35,10 +45,12 @@ export function Avatar({
     >
       {/* Initials sit underneath, so a photo that fails to load shows them instead of clipped alt text. */}
       <span aria-hidden="true">{initials}</span>
-      {src && (
+      {src && !broken && (
         <img
           src={src}
           alt=""
+          ref={img}
+          onError={() => setBroken(true)}
           width={size}
           height={size}
           className="absolute inset-0 h-full w-full object-cover"

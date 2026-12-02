@@ -7,8 +7,12 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { SidebarNav, type NavItem } from "./SidebarNav";
 import { SignOutButton } from "./SignOutButton";
 import type { Profile } from "@/lib/types";
+import { JOURNEY_ENABLED } from "@/lib/features";
 
-const ADMIN_NAV: NavItem[] = [
+/** Journey-only pages, hidden from the menu while the journey is switched off. */
+const JOURNEY_ADMIN = ["/admin/content", "/admin/library", "/admin/analytics"];
+
+const ALL_ADMIN_NAV: NavItem[] = [
   { href: "/admin", label: "Overview", icon: "dashboard" },
   { href: "/admin/starters", label: "Manage Starters", icon: "group_add" },
   { href: "/admin/recruitment", label: "Recruitment Setup", icon: "how_to_reg" },
@@ -22,6 +26,9 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin/admins", label: "Admin Users", icon: "admin_panel_settings" },
   { href: "/admin/settings", label: "System Config", icon: "settings" },
 ];
+const ADMIN_NAV = JOURNEY_ENABLED
+  ? ALL_ADMIN_NAV
+  : ALL_ADMIN_NAV.filter((n) => !JOURNEY_ADMIN.includes(n.href));
 
 export function AdminShell({
   profile,
