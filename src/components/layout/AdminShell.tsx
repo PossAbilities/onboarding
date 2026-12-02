@@ -60,10 +60,11 @@ export function AdminShell({
         </div>
 
         <Link
-          href="/journey"
+          href={JOURNEY_ENABLED ? "/journey" : "/home"}
           className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold text-primary-fixed/80 hover:text-on-primary"
         >
-          <Icon name="arrow_back" size={20} /> Back to my journey
+          <Icon name="arrow_back" size={20} />{" "}
+          {JOURNEY_ENABLED ? "Back to my journey" : "View starter dashboard"}
         </Link>
       </aside>
 
