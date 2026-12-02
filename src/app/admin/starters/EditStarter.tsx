@@ -6,6 +6,7 @@ import { Icon } from "@/components/ui/Icon";
 import { updateStarterAction } from "@/app/actions/admin";
 import type { ManagerOption } from "./InviteForms";
 import { ResetTwoFactor } from "../ResetTwoFactor";
+import { DeleteStarter } from "../DeleteStarter";
 
 export function EditStarter({
   starter,
@@ -122,6 +123,13 @@ export function EditStarter({
               <span className="text-sm font-bold text-on-surface">Two-step sign-in</span>
               <div className="mt-1">
                 <ResetTwoFactor userId={starter.id} name={starter.fullName} />
+              </div>
+            </div>
+
+            <div className="mt-5 border-t border-outline-variant/50 pt-4">
+              <span className="text-sm font-bold text-on-surface">Delete this person</span>
+              <div className="mt-1">
+                <DeleteStarter userId={starter.id} name={starter.fullName} />
               </div>
             </div>
 

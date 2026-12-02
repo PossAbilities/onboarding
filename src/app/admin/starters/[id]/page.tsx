@@ -21,6 +21,7 @@ import {
 import { Avatar } from "@/components/ui/Avatar";
 import { Chip } from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/Icon";
+import { DeleteStarter } from "../../DeleteStarter";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import {
   AdminChecklist,
@@ -378,6 +379,18 @@ export default async function CandidatePage({
           </Panel>
         </div>
       </div>
+
+      {!profile.isAdmin && (
+        <section className="mt-10 border-t border-outline-variant/50 pt-6">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-on-surface-variant">Delete this person</h2>
+          <p className="mt-1 text-sm text-on-surface-variant">
+            For someone who isn&rsquo;t joining. Removes everything we hold about them.
+          </p>
+          <div className="mt-3 max-w-md">
+            <DeleteStarter userId={profile.id} name={profile.fullName} goTo="/admin/starters" />
+          </div>
+        </section>
+      )}
     </div>
   );
 }

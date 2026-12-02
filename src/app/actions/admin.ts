@@ -558,3 +558,47 @@ export async function resetTwoFactorAction(
       : "They hadn't set up two-step sign-in yet.",
   };
 }
+
+/**
+ * Permanently delete a starter: their sign-in account, and with it (via
+ * on-delete-cascade) their profile, onboarding record, references, signatures,
+ * notifications and logins. Their profile photos are removed from storage too.
+ */
+export async function deleteStarterAction(
+  userId: string,
+): Promise<{ ok: boolean; message: string }> {
+  const me = await requireAdmin();
+  if (typeof userId !== "string" || !/^[0-9a-f-]{36}$/i.test(userId)) {
+    return { ok: false, message: "Unknown user." };
+  }
+  if (userId === me.id) return { ok: false, message: "You can't delete yourself." };
+  const { isSupabaseConfigured } = await import("@/lib/config");
+  if (!isSupabaseConfigured) return { ok: false, message: "Demo mode: nothing to delete." };
+
+  const { createSupabaseAdminClient } = await import("@/lib/supabase/admin");
+  const admin = createSupabaseAdminClient();
+  const { data: target } = await admin
+    .from("profiles")
+    .select("is_admin")
+    .eq("id", userId)
+    .maybeSingle();
+  if (!target) return { ok: false, message: "That person no longer exists." };
+  if (target.is_admin) {
+    return { ok: false, message: "This person is an admin. Remove their admin access first (Admin Users)." };
+  }
+
+  // Photos first: once the account is gone nothing else points at them.
+  const { PHOTO_BUCKET, profilePhotoFolder } = await import("@/lib/profile-photo");
+  const folder = profilePhotoFolder(userId);
+  const { data: files } = await admin.storage.from(PHOTO_BUCKET).list(folder);
+  if (files?.length) {
+    await admin.storage.from(PHOTO_BUCKET).remove(files.map((f) => `${folder}/${f.name}`));
+  }
+
+  const { error } = await admin.auth.admin.deleteUser(userId);
+  if (error) return { ok: false, message: error.message };
+  console.info(`Starter ${userId} deleted by admin ${me.id}`);
+  revalidatePath("/admin/starters");
+  revalidatePath("/admin");
+  return { ok: true, message: "Deleted." };
+}

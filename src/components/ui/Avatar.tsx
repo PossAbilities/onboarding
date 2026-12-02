@@ -25,22 +25,24 @@ export function Avatar({
   return (
     <span
       className={clsx(
-        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-container text-on-primary font-bold",
+        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-container text-on-primary font-bold",
         ring && "ring-2 ring-secondary ring-offset-2 ring-offset-background",
         className,
       )}
       style={{ width: size, height: size, fontSize: size * 0.4 }}
+      role="img"
+      aria-label={name}
     >
-      {src ? (
+      {/* Initials sit underneath, so a photo that fails to load shows them instead of clipped alt text. */}
+      <span aria-hidden="true">{initials}</span>
+      {src && (
         <img
           src={src}
-          alt={name}
+          alt=""
           width={size}
           height={size}
-          className="h-full w-full object-cover"
+          className="absolute inset-0 h-full w-full object-cover"
         />
-      ) : (
-        initials
       )}
     </span>
   );
