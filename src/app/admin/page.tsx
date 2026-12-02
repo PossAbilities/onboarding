@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getStarters, getStarterStats } from "@/lib/data";
+import { getAllCandidateRecords, getAllReferences } from "@/lib/recruitment-data";
+import { computeSteps } from "@/lib/recruitment";
+import { JOURNEY_ENABLED } from "@/lib/features";
 import { Icon } from "@/components/ui/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import { Chip } from "@/components/ui/Chip";
@@ -10,17 +13,28 @@ import { ButtonLink } from "@/components/ui/Button";
 export const metadata: Metadata = { title: "Admin · Overview" };
 
 export default async function AdminOverviewPage() {
-  const [stats, starters] = await Promise.all([
+  const [stats, starters, records, references] = await Promise.all([
     getStarterStats(),
     getStarters(),
+    getAllCandidateRecords(),
+    getAllReferences(),
   ]);
   const recent = starters.slice(0, 5);
+  // Onboarding-step progress per starter (null = no onboarding record yet).
+  const steps = (id: string) =>
+    records[id] ? computeSteps(records[id], references.filter((r) => r.userId === id)) : null;
+  const tracked = starters.map((s) => steps(s.id)).filter((t) => t !== null);
 
-  const cards = [
+  const cards = JOURNEY_ENABLED ? [
     { icon: "groups", label: "Active Starters", value: stats.activeStarters, tone: "pink" as const },
     { icon: "verified", label: "Completion Rate", value: `${stats.completionRate}%`, tone: "teal" as const },
     { icon: "pending_actions", label: "Pending Tasks", value: stats.pendingTasks, tone: "purple" as const },
     { icon: "trending_up", label: "Module Success", value: `${stats.moduleSuccess}%`, tone: "pink" as const },
+  ] : [
+    { icon: "groups", label: "In onboarding", value: tracked.filter((t) => !t.allDone).length, tone: "pink" as const },
+    { icon: "verified", label: "All steps done", value: tracked.filter((t) => t.allDone).length, tone: "teal" as const },
+    { icon: "pending_actions", label: "Waiting on starter", value: tracked.filter((t) => t.next).length, tone: "purple" as const },
+    { icon: "hourglass_top", label: "Waiting on us", value: tracked.filter((t) => t.waiting.length > 0).length, tone: "pink" as const },
   ];
 
   return (
@@ -31,7 +45,7 @@ export default async function AdminOverviewPage() {
             New Starter Management
           </h1>
           <p className="mt-1 text-on-surface-variant">
-            Oversee onboarding progress and manage induction journeys.
+            {JOURNEY_ENABLED ? "Oversee onboarding progress and manage induction journeys." : "Oversee onboarding progress for new starters."}
           </p>
         </div>
         <div className="flex gap-2">
@@ -80,7 +94,11 @@ export default async function AdminOverviewPage() {
               </div>
               <div className="hidden w-40 sm:block">
                 <ProgressBar
-                  value={Math.min(100, Math.round((s.journeyPoints / 1500) * 100))}
+                  value={
+                    JOURNEY_ENABLED
+                      ? Math.min(100, Math.round((s.journeyPoints / 1500) * 100))
+                      : (steps(s.id)?.percent ?? 0)
+                  }
                   showLabel
                 />
               </div>
