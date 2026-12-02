@@ -137,7 +137,7 @@ export function EmailEditor({ templates: initial }: { templates: EmailTemplate[]
   const previewSubject = draft ? renderTemplate(draft.subject, SAMPLE_DATA) : "";
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
+    <div className="grid gap-6 lg:grid-cols-[260px_1fr] [&>*]:min-w-0">
       {/* Template list */}
       <div className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-3 journey-card-shadow">
         <p className="px-2 py-1 text-xs font-bold uppercase tracking-wide text-on-surface-variant">
@@ -374,13 +374,13 @@ export function EmailEditor({ templates: initial }: { templates: EmailTemplate[]
               <p className="font-bold text-on-surface">{previewSubject}</p>
             </div>
 
-            <div className="mt-3 flex justify-center overflow-x-auto rounded-lg bg-surface-container-highest p-3">
+            <div className="mt-3 flex justify-center-safe overflow-x-auto rounded-lg bg-surface-container-highest p-3">
               <iframe
                 key={device}
                 title="Email preview"
                 sandbox=""
                 srcDoc={previewHtml}
-                className="h-[600px] shrink-0 rounded-md border border-outline-variant/50 bg-white shadow-md transition-all"
+                className="h-[600px] shrink-0 rounded-md border border-outline-variant/50 bg-white shadow-md transition-[width]"
                 style={{ width: device === "mobile" ? 375 : 600 }}
               />
             </div>

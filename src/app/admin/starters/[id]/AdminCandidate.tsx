@@ -178,7 +178,7 @@ export function CandidateDetailsForm({
           <textarea rows={12} className={`${input} font-mono text-xs`} value={contractHtml} onChange={(e) => setContractHtml(e.target.value)} />
         </label>
       )}
-      <button type="button" onClick={() => setPreview((p) => !p)} className="mt-2 text-sm font-bold text-secondary hover:underline">
+      <button type="button" onClick={() => setPreview((p) => !p)} className="mt-2 block text-sm font-bold text-secondary hover:underline">
         {preview ? "Hide contract preview" : "Preview their contract"}
       </button>
       {preview && (
@@ -255,7 +255,7 @@ export function StepEditor({
     <li className="py-3">
       <div className="flex flex-wrap items-center gap-3">
         <Icon name={icon} className="text-secondary" size={22} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_14rem]">
           <p className="font-bold text-on-surface">{title}</p>
           <p className="text-xs text-on-surface-variant">{status}</p>
         </div>
@@ -484,7 +484,7 @@ export function AdminReferences({
             className="rounded-lg border border-outline-variant/60 p-4"
           >
             <div className="flex flex-wrap items-start gap-3">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-[1_1_14rem]">
                 <p className="font-extrabold text-on-surface">
                   {r.refereeName}
                   {r.refereePosition && (

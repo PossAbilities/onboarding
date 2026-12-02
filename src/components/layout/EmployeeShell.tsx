@@ -76,7 +76,7 @@ export async function EmployeeShell({
   return (
     <div className="flex min-h-screen bg-background">
       {/* Sidebar (desktop) */}
-      <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col gap-6 border-r border-outline-variant/50 bg-surface-container-low p-5 lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col gap-6 overflow-y-auto border-r border-outline-variant/50 bg-surface-container-low p-5 lg:flex">
         <Logo size="text-2xl" />
 
         <div className="rounded-xl bg-surface-container-lowest p-4 journey-card-shadow">

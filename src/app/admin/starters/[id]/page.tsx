@@ -93,16 +93,16 @@ export default async function CandidatePage({
 
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <Avatar src={profile.avatarUrl} name={profile.fullName} size={56} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_14rem]">
           <h1 className="text-3xl font-black text-on-surface">
             {profile.fullName}
           </h1>
-          <p className="text-on-surface-variant">
+          <p className="break-words text-on-surface-variant">
             {profile.email} · {rec.jobTitle || profile.roleTag}
             {profile.department ? ` · ${profile.department}` : ""}
           </p>
         </div>
-        <div className="w-64 rounded-xl bg-surface-container-lowest p-4 journey-card-shadow">
+        <div className="w-full rounded-xl bg-surface-container-lowest p-4 journey-card-shadow sm:w-64">
           <p className="text-xs font-bold uppercase tracking-wide text-on-surface-variant">
             Onboarding
           </p>

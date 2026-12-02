@@ -72,9 +72,9 @@ export default async function AdminOverviewPage() {
         </div>
         <ul className="divide-y divide-outline-variant/40">
           {recent.map((s) => (
-            <li key={s.id} className="flex items-center gap-3 px-5 py-3">
+            <li key={s.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
               <Avatar src={s.avatarUrl} name={s.fullName} size={40} />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-[1_1_14rem]">
                 <p className="truncate font-bold text-on-surface">{s.fullName}</p>
                 <p className="truncate text-xs text-on-surface-variant">{s.email}</p>
               </div>
