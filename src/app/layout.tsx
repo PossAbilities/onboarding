@@ -20,7 +20,6 @@ export const metadata: Metadata = {
     template: "%s · PossAbilities Journey",
   },
   description,
-  icons: { icon: "/favicon.ico" },
   // og:image / twitter:image come from app/opengraph-image.tsx.
   openGraph: {
     type: "website",
