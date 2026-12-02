@@ -245,13 +245,12 @@ export const OFFER_MERGE_TAGS = [
   { tag: "{{today}}", label: "Today's date" },
 ];
 
-export const DEFAULT_SETTINGS: RecruitmentSettings = {
-  welcomeTitle: "Congratulations on being offered a role at PossAbilities!",
-  welcomeMessage:
-    "We're so pleased you're joining us. Before anything else, Rachel has a short message to welcome you to the Poss family.",
-  welcomeVideoUrl: null,
-  welcomeVideoLabel: "A welcome from Rachel",
-  offerLetterHtml: `<p>{{today}}</p>
+/**
+ * The offer letter wording used before Dec 2026. If Recruitment Setup was saved
+ * while this was still the default, the stored copy is identical to it; treat
+ * that as "not customised" so the current default is used instead.
+ */
+export const LEGACY_OFFER_LETTER_HTML = `<p>{{today}}</p>
 <p>{{full_name}}<br/>{{address}}</p>
 <h3>Contract of employment</h3>
 <p>Dear {{first_name}},</p>
@@ -264,7 +263,32 @@ export const DEFAULT_SETTINGS: RecruitmentSettings = {
 </ul>
 <p>Your employment is subject to the following being completed to our satisfaction: satisfactory references, an Enhanced DBS check, proof of your right to work in the UK, and Occupational Health clearance. Your onboarding dashboard shows the progress of each one.</p>
 <p>Please read this contract carefully and sign below to accept.</p>
-<p>Welcome to the Poss family!</p>`,
+<p>Welcome to the Poss family!</p>`;
+
+export const DEFAULT_SETTINGS: RecruitmentSettings = {
+  welcomeTitle: "Congratulations on being offered a role at PossAbilities!",
+  welcomeMessage:
+    "We're so pleased you're joining us. Before anything else, Rachel has a short message to welcome you to the Poss family.",
+  welcomeVideoUrl: null,
+  welcomeVideoLabel: "A welcome from Rachel",
+  offerLetterHtml: `<p>{{today}}</p>
+<p>{{full_name}}<br/>{{address}}</p>
+<p>Dear {{first_name}},</p>
+<h3>Conditional Offer of Employment for {{job_title}}</h3>
+<p>We are delighted to inform you that you have been successful at interview and we are pleased to offer you the position of <strong>{{job_title}}</strong> with PossAbilities, subject to the conditions outlined below.</p>
+<p>Your anticipated start date will be discussed upon successful completion of your onboarding.</p>
+<p>You will receive a salary of {{salary}}, and you will be contracted to work {{contract_hours}}.</p>
+<p>This conditional offer is subject to the successful completion of the following checks:</p>
+<ul>
+<li>Satisfactory references and/or conduct in past employments</li>
+<li>Right to work in the UK</li>
+<li>Satisfactory DBS / background check</li>
+</ul>
+<p>Once these checks have been satisfactorily completed (you can follow each one on your onboarding dashboard), we will confirm your appointment in writing. You will also be provided with a copy of your contract on your first day through our HR platform ElementSuite.</p>
+<p>Please confirm your acceptance of this conditional offer by signing below within 7 days.</p>
+<p>We are excited to welcome you to PossAbilities and look forward to working with you!</p>
+<p>Warm regards,</p>
+<p><strong>The HR Team</strong><br/><strong>PossAbilities</strong></p>`,
   referencePermissionHtml: `<p>I give permission for PossAbilities CIC to contact the referees I provide, on my behalf, to request references covering my previous employment and my character.</p>
 <p>I understand that the information provided by my referees will be used to assess my suitability for employment, and will be handled in line with PossAbilities' data protection policy.</p>`,
   dbsIdList: [
@@ -695,7 +719,9 @@ export function renderOfferLetter(
     job_title: data.record.jobTitle || data.roleTag,
     department: data.department ?? "PossAbilities",
     salary: formatSalary(data.record) || tbc,
-    contract_hours: data.record.contractHours || tbc,
+    contract_hours: /^\d+(\.\d+)?$/.test(data.record.contractHours.trim())
+      ? `${data.record.contractHours.trim()} hours per week`
+      : data.record.contractHours || tbc,
     start_date: formatDate(data.record.startDate) || tbc,
     today: formatDate(new Date().toISOString()),
   };

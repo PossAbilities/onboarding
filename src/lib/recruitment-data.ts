@@ -6,6 +6,7 @@ import { demoState } from "./demo-store";
 import { DEMO_USER } from "./seed";
 import {
   DEFAULT_SETTINGS,
+  LEGACY_OFFER_LETTER_HTML,
   REFERENCE_KIND_LABEL,
   emptyRecord,
   isReferenceFilled,
@@ -41,9 +42,11 @@ export async function getRecruitmentSettings(): Promise<RecruitmentSettings> {
     .eq("key", "recruitment")
     .maybeSingle();
   const v = data?.value;
-  return v && typeof v === "object" && !Array.isArray(v)
-    ? { ...DEFAULT_SETTINGS, ...(v as Partial<RecruitmentSettings>) }
-    : { ...DEFAULT_SETTINGS };
+  if (!v || typeof v !== "object" || Array.isArray(v)) return { ...DEFAULT_SETTINGS };
+  const saved = { ...(v as Partial<RecruitmentSettings>) };
+  // A saved copy of the old default wording was never customised: use the current default.
+  if (saved.offerLetterHtml === LEGACY_OFFER_LETTER_HTML) delete saved.offerLetterHtml;
+  return { ...DEFAULT_SETTINGS, ...saved };
 }
 
 export async function saveRecruitmentSettings(
