@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { uploadMediaAction } from "@/app/actions/media";
+import { createMediaUploadUrlAction, uploadMediaAction } from "@/app/actions/media";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/config";
 import { parseVideo } from "@/lib/video";
@@ -49,14 +49,15 @@ export function MediaUpload({
       if (isSupabaseConfigured) {
         // Upload straight from the browser to Supabase Storage — no serverless
         // payload limit, so large images and videos work.
+        // The server checks we're an admin and signs a one-time upload link.
+        const signed = await createMediaUploadUrlAction(safeName(file.name), file.type, file.size);
+        if ("error" in signed) throw new Error(signed.error);
         const supabase = createSupabaseBrowserClient();
-        const path = `uploads/${Date.now()}-${safeName(file.name)}`;
         const { error: upErr } = await supabase.storage
           .from("media")
-          .upload(path, file, { contentType: file.type, upsert: false });
+          .uploadToSignedUrl(signed.path, signed.token, file, { contentType: file.type });
         if (upErr) throw new Error(upErr.message);
-        const { data } = supabase.storage.from("media").getPublicUrl(path);
-        onChange(data.publicUrl);
+        onChange(signed.publicUrl);
       } else {
         // Demo mode — small files become an in-preview data URL via the action.
         const fd = new FormData();

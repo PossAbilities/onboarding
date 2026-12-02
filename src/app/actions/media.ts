@@ -106,3 +106,38 @@ export async function uploadProfilePhotoAction(
     return { error: e instanceof Error ? e.message : "Upload failed." };
   }
 }
+
+/**
+ * Give an admin's browser a one-time signed link to upload one file into the
+ * media bucket. The admin check happens here, with the service role, so the
+ * upload doesn't depend on storage row-level policies (which refused uploads
+ * on the self-hosted database). Large videos still go straight from the
+ * browser, so the server-action size limit doesn't apply.
+ */
+export async function createMediaUploadUrlAction(
+  fileName: string,
+  contentType: string,
+  size: number,
+): Promise<{ path: string; token: string; publicUrl: string } | { error: string }> {
+  await requireAdmin();
+  if (!isSupabaseConfigured) return { error: "Storage isn't configured." };
+  if (typeof size !== "number" || size <= 0 || size > 200 * 1024 * 1024) {
+    return { error: "That file is too large (max 200 MB)." };
+  }
+  if (!/^(image|video)\//.test(contentType) && contentType !== "application/pdf") {
+    return { error: "Only image, video or PDF files are allowed." };
+  }
+  const safeName = String(fileName).replace(/[^a-zA-Z0-9.\-_]/g, "-").slice(-60);
+  const path = `uploads/${Date.now()}-${safeName}`;
+  try {
+    const { createSupabaseAdminClient } = await import("@/lib/supabase/admin");
+    const admin = createSupabaseAdminClient();
+    await admin.storage.createBucket(BUCKET, { public: true }).catch(() => {});
+    const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
+    if (error || !data) return { error: error?.message ?? "Couldn't start the upload." };
+    const { data: pub } = admin.storage.from(BUCKET).getPublicUrl(path);
+    return { path: data.path, token: data.token, publicUrl: pub.publicUrl };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Upload failed." };
+  }
+}
