@@ -37,7 +37,13 @@ export async function proxy(request: NextRequest) {
   let isAuthed = false;
   let needsMfa = false;
 
-  if (isConfigured) {
+  // No Supabase session cookie means nobody is signed in, so skip building a
+  // client and checking with Supabase (keeps anonymous requests fast).
+  const hasSessionCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+
+  if (isConfigured && hasSessionCookie) {
     const supabase = createServerClient(url, anon, {
       cookies: {
         getAll() {
@@ -62,7 +68,7 @@ export async function proxy(request: NextRequest) {
       const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       needsMfa = aal?.currentLevel !== "aal2";
     }
-  } else {
+  } else if (!isConfigured) {
     isAuthed = !!request.cookies.get("poss_demo_role")?.value;
   }
 
