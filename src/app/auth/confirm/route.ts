@@ -1,12 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { siteUrl } from "@/lib/config";
 
 /**
  * Handles Supabase email links (invite, magic link, recovery). Exchanges the
  * code / token for a session, then sends the user on to set their password.
  */
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = request.nextUrl;
+  const { searchParams } = request.nextUrl;
+  // Not request.nextUrl.origin: behind the server's proxy that is the container's
+  // own address (https://localhost:3000), which sent invitees to a dead page.
+  const origin = siteUrl;
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type");
