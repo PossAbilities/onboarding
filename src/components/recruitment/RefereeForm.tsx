@@ -4,69 +4,7 @@ import { useState, useTransition } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { submitRefereeFormAction } from "@/app/actions/recruitment";
 
-type Q = {
-  key: string;
-  label: string;
-  type: "text" | "textarea" | "yesno" | "month";
-};
-
-const EMPLOYER_QS: Q[] = [
-  { key: "employed_from", label: "Employed from", type: "month" },
-  {
-    key: "employed_to",
-    label: "Employed to (leave blank if current)",
-    type: "month",
-  },
-  { key: "job_title", label: "The candidate's job title", type: "text" },
-  { key: "reason_for_leaving", label: "Reason for leaving", type: "textarea" },
-  {
-    key: "conduct",
-    label: "Please comment on their reliability, attendance and conduct",
-    type: "textarea",
-  },
-  {
-    key: "disciplinary",
-    label: "Are you aware of any current disciplinary action or warnings?",
-    type: "yesno",
-  },
-  {
-    key: "safeguarding",
-    label:
-      "Are you aware of any safeguarding concerns about this person working with children or adults at risk?",
-    type: "yesno",
-  },
-  { key: "reemploy", label: "Would you re-employ them?", type: "yesno" },
-];
-
-const PERSONAL_QS: Q[] = [
-  {
-    key: "known_for",
-    label: "How long have you known the candidate?",
-    type: "text",
-  },
-  {
-    key: "capacity",
-    label: "In what capacity do you know them?",
-    type: "text",
-  },
-  {
-    key: "character",
-    label: "Please comment on their character and honesty",
-    type: "textarea",
-  },
-  {
-    key: "suitability",
-    label:
-      "Do you consider them suitable to support people with disabilities or additional needs? Please explain.",
-    type: "textarea",
-  },
-  {
-    key: "safeguarding",
-    label:
-      "Are you aware of any reason they should not work with children or adults at risk?",
-    type: "yesno",
-  },
-];
+import { EMPLOYER_QS, PERSONAL_QS } from "@/lib/referee-questions";
 
 export function RefereeForm({
   token,

@@ -8,6 +8,7 @@ import {
   deleteReference,
   getCandidateRecord,
   getProfileById,
+  getRecruitmentSettings,
   getReferences,
   saveRecruitmentSettings,
   saveReferences,
@@ -21,6 +22,9 @@ import {
 import {
   CHECKLIST_LABELS,
   DEFAULT_SETTINGS,
+  emptyRecord,
+  renderContract,
+  sanitizeHtml,
   STEP_KEYS,
   missingMandatoryReferences,
   referenceNeeds,
@@ -83,8 +87,17 @@ export async function signOfferAction(
     return { ok: false, message: "Please type your full name to sign." };
   const rec = await getCandidateRecord(profile.id);
   if (rec?.offerSignature) return { ok: true, message: "Already signed." };
+  // Keep a copy of exactly what they signed, for the downloadable PDF.
+  const settings = await getRecruitmentSettings();
+  const documentHtml = renderContract(settings.offerLetterHtml, {
+    fullName: profile.fullName,
+    department: profile.department,
+    roleTag: profile.roleTag,
+    record: rec ?? emptyRecord(profile.id),
+    today: sig.signedAt,
+  });
   await updateCandidateRecord(profile.id, {
-    offerSignature: sig,
+    offerSignature: { ...sig, documentHtml },
     welcomeWatchedAt: rec?.welcomeWatchedAt ?? sig.signedAt,
   });
   const { postCandidateUpdate } = await import("@/lib/onboarding-updates");
@@ -119,7 +132,10 @@ export async function signReferencePermissionAction(
   const sig = cleanSignature(name, signatureData);
   if (!sig)
     return { ok: false, message: "Please type your full name to sign." };
-  await updateCandidateRecord(profile.id, { referencePermission: sig });
+  const settings = await getRecruitmentSettings();
+  await updateCandidateRecord(profile.id, {
+    referencePermission: { ...sig, documentHtml: sanitizeHtml(settings.referencePermissionHtml) },
+  });
   const base = await starterEventData(profile);
   await dispatchEvent("document.signed", {
     ...base,

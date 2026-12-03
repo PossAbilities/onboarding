@@ -6,6 +6,8 @@ import { ButtonLink } from "@/components/ui/Button";
 import { ContactEmail } from "@/components/ui/ContactEmail";
 import { Confetti } from "@/components/recruitment/Confetti";
 import { HealthDoneButton } from "./HealthDoneButton";
+import { DocumentList } from "@/components/documents/DocumentList";
+import type { DocListing } from "@/lib/documents";
 import {
   formatDate,
   formatSalary,
@@ -66,11 +68,13 @@ export function OnboardingDashboard({
   record,
   tracker,
   hasRecord,
+  documents = [],
 }: {
   profile: Profile;
   record: CandidateRecord;
   tracker: Tracker;
   hasRecord: boolean;
+  documents?: DocListing[];
 }) {
   const first = profile.fullName.split(" ")[0] || "there";
   const latest = record.updates[0];
@@ -226,6 +230,21 @@ export function OnboardingDashboard({
             })}
           </ol>
         </>
+      )}
+
+      {/* ── Documents ───────────────────────────────────── */}
+      {hasRecord && (
+        <section className="mt-10 rounded-xl border border-outline-variant/60 bg-surface-container-lowest p-5 journey-card-shadow">
+          <h2 className="flex items-center gap-2 font-black text-on-surface">
+            <Icon name="folder_open" className="text-secondary" size={22} /> Your documents
+          </h2>
+          <p className="mt-1 text-sm text-on-surface-variant">
+            Copies of everything you&rsquo;ve signed or sent us. Download them to keep for your records.
+          </p>
+          <div className="mt-2">
+            <DocumentList docs={documents} empty="Nothing yet. Your signed contract will appear here once you've signed it." />
+          </div>
+        </section>
       )}
 
       {/* ── Details ─────────────────────────────────────── */}
