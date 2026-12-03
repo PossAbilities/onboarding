@@ -5,6 +5,7 @@ import { JOURNEY_ENABLED } from "@/lib/features";
 import { getCandidateRecord, getReferences } from "@/lib/recruitment-data";
 import { computeSteps, emptyRecord } from "@/lib/recruitment";
 import { OnboardingDashboard } from "@/components/onboarding/OnboardingDashboard";
+import { listDocuments } from "@/lib/documents";
 import { JourneyHome } from "./JourneyHome";
 
 export const metadata: Metadata = { title: "My onboarding" };
@@ -25,6 +26,7 @@ export default async function HomePage() {
       record={rec}
       tracker={computeSteps(rec, references)}
       hasRecord={!!record}
+      documents={record ? listDocuments(profile.id, rec, references, { forAdmin: false }) : []}
     />
   );
 }

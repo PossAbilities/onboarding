@@ -5,7 +5,7 @@ import {
   getCandidateRecord,
   getRecruitmentSettings,
 } from "@/lib/recruitment-data";
-import { emptyRecord, renderContract } from "@/lib/recruitment";
+import { emptyRecord, renderContract, sanitizeHtml } from "@/lib/recruitment";
 import { JOURNEY_ENABLED } from "@/lib/features";
 import { DEMO_CANDIDATE_RECORDS } from "@/lib/seed";
 import { isSupabaseConfigured } from "@/lib/config";
@@ -13,6 +13,7 @@ import { GateShell } from "@/components/recruitment/GateShell";
 import { OfferSigner } from "@/components/recruitment/OfferSigner";
 import { ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
+import { downloadHref } from "@/lib/documents";
 
 export const metadata: Metadata = { title: "Your contract" };
 
@@ -37,13 +38,17 @@ export default async function OfferPage() {
           contractHours: "37.5 hours per week",
         }
       : DEMO_CANDIDATE_RECORDS[0]);
-  const html = renderContract(settings.offerLetterHtml, {
-    fullName: profile.fullName,
-    department: profile.department,
-    roleTag: profile.roleTag,
-    record: rec,
-  });
   const signed = rec.offerSignature;
+  // Once signed, show exactly what they signed (saved at the time).
+  const html = signed?.documentHtml
+    ? sanitizeHtml(signed.documentHtml)
+    : renderContract(settings.offerLetterHtml, {
+        fullName: profile.fullName,
+        department: profile.department,
+        roleTag: profile.roleTag,
+        record: rec,
+        today: signed?.signedAt,
+      });
 
   return (
     <GateShell step={signed ? 3 : 2}>
@@ -81,7 +86,16 @@ export default async function OfferPage() {
       </article>
 
       {signed && (
-        <div className="mt-6 text-center">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          {!preview && (
+            <a
+              href={downloadHref(profile.id, "contract")}
+              download
+              className="inline-flex items-center gap-2 rounded-full border-2 border-outline-variant px-5 py-2.5 font-bold text-on-surface hover:border-secondary hover:text-secondary"
+            >
+              <Icon name="download" size={18} /> Download PDF
+            </a>
+          )}
           <ButtonLink href="/home">
             Back to my onboarding <Icon name="arrow_forward" size={18} />
           </ButtonLink>

@@ -19,6 +19,12 @@ export interface Signature {
   signedName: string;
   signatureData: string | null; // PNG data URL of the drawn signature
   signedAt: string;
+  /**
+   * The exact (sanitised) document text they signed, saved at signing so the
+   * downloadable copy never changes if the template is edited later.
+   * Missing on signatures made before Dec 2026.
+   */
+  documentHtml?: string | null;
 }
 
 export interface EmploymentEntry {
@@ -709,6 +715,8 @@ export function renderOfferLetter(
     department: string | null;
     roleTag: string;
     record: CandidateRecord;
+    /** Date shown for {{today}}; defaults to now. */
+    today?: string;
   },
 ): string {
   const tbc = "To be confirmed";
@@ -723,7 +731,7 @@ export function renderOfferLetter(
       ? `${data.record.contractHours.trim()} hours per week`
       : data.record.contractHours || tbc,
     start_date: formatDate(data.record.startDate) || tbc,
-    today: formatDate(new Date().toISOString()),
+    today: formatDate(data.today ?? new Date().toISOString()),
   };
   return html.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k: string) =>
     k in values ? escapeHtml(values[k]) : m,
@@ -1062,7 +1070,7 @@ export function sanitizeHtml(html: string): string {
 /** The contract this person signs: their tailored one, or the generic template. */
 export function renderContract(
   templateHtml: string,
-  data: { fullName: string; department: string | null; roleTag: string; record: CandidateRecord },
+  data: { fullName: string; department: string | null; roleTag: string; record: CandidateRecord; today?: string },
 ): string {
   const source = data.record.contractHtml?.trim() ? data.record.contractHtml : templateHtml;
   return sanitizeHtml(renderOfferLetter(source, data));

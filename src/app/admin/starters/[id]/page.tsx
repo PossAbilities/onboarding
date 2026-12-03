@@ -24,6 +24,8 @@ import { Icon } from "@/components/ui/Icon";
 import { DeleteStarter } from "../../DeleteStarter";
 import { ResendInvite } from "../../ResendInvite";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { DocumentList } from "@/components/documents/DocumentList";
+import { listDocuments } from "@/lib/documents";
 import {
   AdminChecklist,
   AdminReferences,
@@ -83,6 +85,7 @@ export default async function CandidatePage({
   const tracker = computeSteps(rec, references);
   const history = rec.employmentHistory;
   const gaps = history ? findGaps(history.leftEducation, history.entries) : [];
+  const documents = listDocuments(id, rec, references, { forAdmin: true });
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -265,6 +268,15 @@ export default async function CandidatePage({
         </div>
 
         <div className="flex flex-col gap-6 lg:col-span-2">
+          <Panel title="Documents" icon="folder_open">
+            <p className="text-sm text-on-surface-variant">
+              PDF copies for their HR file. References are for HR only; the candidate can&rsquo;t see them.
+            </p>
+            <div className="mt-2">
+              <DocumentList docs={documents} empty="Nothing to download yet. The signed contract appears here once they've signed." />
+            </div>
+          </Panel>
+
           <Panel title="Details, pay & contract" icon="badge">
             <CandidateDetailsForm
               userId={id}
