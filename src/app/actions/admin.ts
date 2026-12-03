@@ -602,3 +602,30 @@ export async function deleteStarterAction(
   revalidatePath("/admin");
   return { ok: true, message: "Deleted." };
 }
+
+/** Email a starter a fresh sign-in link (e.g. their invite link expired or was used). */
+export async function resendInviteAction(
+  userId: string,
+): Promise<{ ok: boolean; message: string }> {
+  await requireAdmin();
+  if (typeof userId !== "string" || !/^[0-9a-f-]{36}$/i.test(userId)) {
+    return { ok: false, message: "Unknown user." };
+  }
+  const { isSupabaseConfigured } = await import("@/lib/config");
+  if (!isSupabaseConfigured) return { ok: false, message: "Demo mode: no email sent." };
+  const { createSupabaseAdminClient } = await import("@/lib/supabase/admin");
+  const { data: p } = await createSupabaseAdminClient()
+    .from("profiles")
+    .select("email, full_name, role_tag, is_admin")
+    .eq("id", userId)
+    .maybeSingle();
+  if (!p?.email) return { ok: false, message: "That person no longer exists." };
+  const { sendInviteEmail } = await import("@/lib/invites");
+  const res = await sendInviteEmail({
+    email: p.email,
+    fullName: p.full_name ?? p.email,
+    metadata: { full_name: p.full_name, role_tag: p.role_tag },
+    isAdmin: p.is_admin ?? false,
+  });
+  return { ok: res.ok, message: res.ok ? `New invite emailed to ${p.email}.` : res.message };
+}

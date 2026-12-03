@@ -22,6 +22,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Chip } from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/Icon";
 import { DeleteStarter } from "../../DeleteStarter";
+import { ResendInvite } from "../../ResendInvite";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import {
   AdminChecklist,
@@ -102,6 +103,11 @@ export default async function CandidatePage({
             {profile.email} · {rec.jobTitle || profile.roleTag}
             {profile.department ? ` · ${profile.department}` : ""}
           </p>
+          {profile.status === "invited" && (
+            <div className="mt-2">
+              <ResendInvite userId={profile.id} />
+            </div>
+          )}
         </div>
         <div className="w-full rounded-xl bg-surface-container-lowest p-4 journey-card-shadow sm:w-64">
           <p className="text-xs font-bold uppercase tracking-wide text-on-surface-variant">
