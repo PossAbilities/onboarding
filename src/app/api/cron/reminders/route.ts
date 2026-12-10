@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { sendStalledReminders } from "@/lib/mailer";
-import { purgeExpiredCredentials } from "@/lib/data";
+import { runHousekeeping } from "@/lib/retention";
 import { sendReferenceReminders } from "@/lib/recruitment-data";
 import { JOURNEY_ENABLED } from "@/lib/features";
 
@@ -36,13 +36,9 @@ async function run(request: NextRequest) {
   const result = JOURNEY_ENABLED
     ? await sendStalledReminders()
     : { sent: 0, skipped: "journey switched off" };
-  // Daily housekeeping: purge expired credential-vault entries (30 days post-start).
-  let purgedCredentials = 0;
-  try {
-    purgedCredentials = await purgeExpiredCredentials();
-  } catch {
-    /* best-effort */
-  }
+  // Daily housekeeping: expired credential-vault entries (30 days post-start)
+  // and people past their data-retention date (left: 12 months, not hired: 6).
+  const { purgedCredentials, retention } = await runHousekeeping();
   // Chase referees who haven't returned a reference (every N days, see
   // Admin → Recruitment Setup).
   let referenceReminders: { sent: number; errors: string[] } = { sent: 0, errors: [] };
@@ -52,7 +48,7 @@ async function run(request: NextRequest) {
     referenceReminders.errors.push(e instanceof Error ? e.message : "failed");
   }
   return NextResponse.json(
-    { ...result, purgedCredentials, referenceReminders },
+    { ...result, purgedCredentials, retention, referenceReminders },
     { status: 200 },
   );
 }

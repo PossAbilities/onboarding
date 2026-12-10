@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { readRetentionMark } from "./retention";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { isSupabaseConfigured } from "./config";
@@ -110,5 +111,6 @@ export function mapProfileRow(row: any): Profile {
     startedAt: row.started_at ?? null,
     lastActivityAt: row.last_activity_at ?? null,
     invitedBy: row.invited_by ?? null,
+    retention: readRetentionMark(row.metadata),
   };
 }
