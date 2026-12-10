@@ -39,6 +39,8 @@ export interface Profile {
   startedAt: string | null;
   lastActivityAt: string | null;
   invitedBy: string | null;
+  /** Data-retention mark set by an admin (left / not hired), if any. */
+  retention?: { kind: "left" | "not_hired"; on: string; by?: string } | null;
 }
 
 /** A manager whose intro video appears on their assigned starters' journeys. */

@@ -629,3 +629,52 @@ export async function resendInviteAction(
   });
   return { ok: res.ok, message: res.ok ? `New invite emailed to ${p.email}.` : res.message };
 }
+
+/**
+ * Data retention: mark someone as having left (deleted 12 months later) or
+ * as not hired (deleted 6 months later), or clear the mark. The daily
+ * housekeeping job does the deleting (src/lib/retention.ts).
+ */
+export async function setRetentionMarkAction(
+  userId: string,
+  kind: "left" | "not_hired" | null,
+  on?: string,
+): Promise<{ ok: boolean; message: string }> {
+  const me = await requireAdmin();
+  if (typeof userId !== "string" || !/^[0-9a-f-]{36}$/i.test(userId)) {
+    return { ok: false, message: "Unknown user." };
+  }
+  if (kind !== null && kind !== "left" && kind !== "not_hired") {
+    return { ok: false, message: "Unknown choice." };
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const date = on ?? today;
+  if (kind && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || date > today)) {
+    return { ok: false, message: "Pick a date that isn't in the future." };
+  }
+  const { isSupabaseConfigured } = await import("@/lib/config");
+  if (!isSupabaseConfigured) return { ok: false, message: "Demo mode: nothing saved." };
+  const { createSupabaseAdminClient } = await import("@/lib/supabase/admin");
+  const admin = createSupabaseAdminClient();
+  const { data: target } = await admin
+    .from("profiles")
+    .select("is_admin, metadata")
+    .eq("id", userId)
+    .maybeSingle();
+  if (!target) return { ok: false, message: "That person no longer exists." };
+  if (target.is_admin && kind) {
+    return { ok: false, message: "This person is an admin. Remove their admin access first (Admin Users)." };
+  }
+  const metadata = { ...(target.metadata ?? {}) } as Record<string, unknown>;
+  if (kind) metadata.retention = { kind, on: date, by: me.id };
+  else delete metadata.retention;
+  const { error } = await admin.from("profiles").update({ metadata }).eq("id", userId);
+  if (error) return { ok: false, message: error.message };
+  revalidatePath(`/admin/starters/${userId}`);
+  revalidatePath("/admin/starters");
+  const { deleteOn } = await import("@/lib/retention");
+  return {
+    ok: true,
+    message: kind ? `Saved. Their data will be deleted on ${deleteOn({ kind, on: date })}.` : "Mark removed.",
+  };
+}

@@ -22,6 +22,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Chip } from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/Icon";
 import { DeleteStarter } from "../../DeleteStarter";
+import { RetentionMark } from "../../RetentionMark";
 import { ResendInvite } from "../../ResendInvite";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { DocumentList } from "@/components/documents/DocumentList";
@@ -397,6 +398,19 @@ export default async function CandidatePage({
           </Panel>
         </div>
       </div>
+
+      {!profile.isAdmin && (
+        <section className="mt-10 border-t border-outline-variant/50 pt-6">
+          <h2 className="text-sm font-bold uppercase tracking-wide text-on-surface-variant">Left or not hired</h2>
+          <p className="mt-1 text-sm text-on-surface-variant">
+            Our rule: we keep a leaver&rsquo;s data for 12 months after they leave, and an applicant&rsquo;s for 6 months
+            if they aren&rsquo;t hired. Mark them here and it&rsquo;s deleted automatically on the right day.
+          </p>
+          <div className="mt-3 max-w-md">
+            <RetentionMark userId={profile.id} current={profile.retention ?? null} />
+          </div>
+        </section>
+      )}
 
       {!profile.isAdmin && (
         <section className="mt-10 border-t border-outline-variant/50 pt-6">
